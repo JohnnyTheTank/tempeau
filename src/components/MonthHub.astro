@@ -1,0 +1,113 @@
+---
+// Shared body of the month pages (Europe, a sea, a country), below the map hero (src/lib/month.ts): text,
+// areas ranked for that month, warmest places, the other months and a FAQ.
+import AdSlot from './AdSlot.astro';
+import GroupTable from './GroupTable.astro';
+import MonthGrid from './MonthGrid.astro';
+import TempPill from './TempPill.astro';
+import Faq from './Faq.astro';
+import { groupMonth, byMonthTemp, spotUrl, regionUrl, type Spot } from '../lib/data';
+import { T, proseOf, type Lang } from '../i18n';
+import type { GroupKind } from '../i18n/prose/common';
+
+interface Group { name: string; url?: string | null; spots: Spot[] }
+interface Props {
+  lang: Lang;
+  spots: Spot[];
+  month: number;
+  where: string;            // "dans l'Atlantique", "in Spain", "in Europa"
+  subject: string;          // "de l'eau dans l'Atlantique" (FAQ)
+  seed: string;
+  groups: Group[];          // areas compared in the table (countries, regions…)
+  groupLabel: string;       // "Pays", "Région"
+  groupKind: GroupKind;
+  groupTitle: string;
+  extraGroups?: { title: string; intro?: string; label: string; groups: Group[] };
+  monthUrl: (i: number) => string;
+  todayUrl?: string;
+  todayLabel?: string;
+  diverseKey: (s: Spot) => string;
+  adId: string;
+}
+const { lang, spots, month, where, subject, seed, groups, groupLabel, groupKind, groupTitle, extraGroups, monthUrl, todayUrl, todayLabel, diverseKey, adId } = Astro.props;
+const t = T(lang);
+const prose = proseOf(lang);
+const m = t.months[month];
+const rows = (list: Group[]) => list.map((x) => {
+  const v = groupMonth(x.spots, month);
+  return { name: x.name, url: x.url, avg: v?.avg ?? null, min: v?.min ?? null, max: v?.max ?? null, sub: t.places(x.spots.length) };
+});
+const groupRows = rows(groups);
+const ranked = byMonthTemp(spots, month).filter((s) => s.water != null);
+const seen = new Map<string, number>();
+const diverse = ranked.filter((s) => { const k = diverseKey(s), n = seen.get(k) ?? 0; seen.set(k, n + 1); return n < 1; });
+const intro = prose.monthIntro(spots, month, where, seed, groupRows, groupKind);
+const faq = prose.monthFaq(spots, month, where, subject, groupRows, groupKind);
+const months = Array.from({ length: 12 }, (_, i) => groupMonth(spots, i));
+---
+<AdSlot id={`${adId}-top`} size="leader" lang={lang} />
+
+<section class="section cols">
+  <div>
+    <h2>{t.month.swim(where, m)}</h2>
+    {todayUrl && <p class="muted"><a href={todayUrl}>{todayLabel ?? t.month.todayDefault} →</a></p>}
+  </div>
+  <div class="prose">{intro.map((p) => <p>{p}</p>)}</div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <h2>{groupTitle}</h2>
+  </div>
+  <GroupTable rows={groupRows} nameLabel={groupLabel} avgLabel={t.month.inMonthCol(m)} lang={lang} />
+</section>
+
+{extraGroups && extraGroups.groups.length > 1 && (
+  <section class="section">
+    <div class="section-head">
+      <h2>{extraGroups.title}</h2>
+      {extraGroups.intro && <p>{extraGroups.intro}</p>}
+    </div>
+    <GroupTable rows={rows(extraGroups.groups)} nameLabel={extraGroups.label} avgLabel={t.month.inMonthCol(m)} lang={lang} />
+  </section>
+)}
+
+<AdSlot id={`${adId}-mid`} size="leader" lang={lang} />
+
+<section class="section">
+  <div class="section-head">
+    <h2>{t.month.warmestWaters(m)}</h2>
+  </div>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>{t.ui.table.place}</th><th class="hide-sm">{t.ui.table.region}</th><th class="num">{t.month.inMonthCol(m)}</th><th class="num">{t.cap(t.months[(month + 1) % 12])}</th></tr></thead>
+      <tbody>
+        {diverse.slice(0, 20).map((s) => {
+          const after = byMonthTemp([s], (month + 1) % 12)[0].water;
+          return (
+            <tr>
+              <td><a href={spotUrl(s)}>{s.name}</a><small class="muted">{s.country}</small></td>
+              <td class="hide-sm"><a href={regionUrl(s)}>{s.region}</a></td>
+              <td class="num"><TempPill t={s.water} decimals lang={lang} /></td>
+              <td class="num">{after != null ? `${t.num(after, 1)}°` : '—'}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <h2>{t.ui.otherMonths}</h2>
+  </div>
+  <MonthGrid values={months.map((x) => x?.avg ?? null)} ranges={months.map((x) => (x ? { min: x.min, max: x.max } : null))} url={monthUrl} active={month} lang={lang} />
+</section>
+
+{faq.length > 0 && (
+  <section class="section">
+    <h2>{t.ui.faq}</h2>
+    <Faq items={faq} />
+  </section>
+)}

@@ -1,0 +1,28 @@
+---
+// Table of areas (countries, regions, départements, seas): average water temperature, coldest–warmest range
+// and what it means for a swim. Used for "today" (measurements) and for a given month (10-year normals).
+import TempPill from './TempPill.astro';
+import { T, type Lang } from '../i18n';
+interface Row { name: string; url?: string | null; sub?: string; avg: number | null; min?: number | null; max?: number | null; n?: number }
+interface Props { rows: Row[]; lang: Lang; nameLabel?: string; avgLabel?: string; sort?: boolean }
+const { rows, lang, nameLabel, avgLabel, sort = true } = Astro.props;
+const t = T(lang);
+const list = sort ? [...rows].sort((a, b) => (b.avg ?? -99) - (a.avg ?? -99)) : rows;
+---
+<div class="table-wrap">
+  <table class="data">
+    <thead>
+      <tr><th>{nameLabel ?? t.ui.table.zone}</th><th class="num">{avgLabel ?? t.ui.table.average}</th><th class="num hide-sm">{t.ui.table.range}</th><th>{t.ui.table.swim}</th></tr>
+    </thead>
+    <tbody>
+      {list.map((r) => (
+        <tr>
+          <td>{r.url ? <a href={r.url}>{r.name}</a> : r.name}{r.sub && <small class="muted hide-sm">{r.sub}</small>}</td>
+          <td class="num"><TempPill t={r.avg} decimals lang={lang} /></td>
+          <td class="num hide-sm">{r.min != null && r.max != null ? (Math.abs(r.max - r.min) < 0.1 ? `${t.num(r.min, 1)}°` : t.range(`${t.num(r.min, 1)}°`, `${t.num(r.max, 1)}°`)) : '—'}</td>
+          <td><span class="verdict">{r.avg != null ? t.comfort(r.avg).label.toLowerCase() : '—'}</span></td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>

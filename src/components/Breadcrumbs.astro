@@ -1,0 +1,11 @@
+---
+import { T, type Lang } from '../i18n';
+export type Crumb = { name: string; url: string };
+interface Props { items: Crumb[]; lang: Lang }
+const { items, lang } = Astro.props;
+---
+<nav class="crumbs" aria-label={T(lang).ui.crumbs}>
+  <ol>
+    {items.map((c, i) => <li>{i < items.length - 1 ? <a href={c.url}>{c.name}</a> : <span aria-current="page">{c.name}</span>}</li>)}
+  </ol>
+</nav>

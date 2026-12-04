@@ -1,0 +1,15 @@
+---
+// Data freshness pill: when the satellite data was last fetched. Same pill on the home page and on every spot.
+// Turns grey in the visitor's browser if the page is viewed more than 36 h after that.
+import { SST_UPDATED } from '../lib/data';
+import { T, type Lang } from '../i18n';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+---
+<p class="fresh-pill" data-updated={SST_UPDATED}><span class="fresh-dot" aria-hidden="true"></span>{T(lang).updated(new Date(SST_UPDATED))}</p>
+
+<script>
+  document.querySelectorAll<HTMLElement>('.fresh-pill[data-updated]').forEach((el) => {
+    el.classList.toggle('stale', Date.now() - Date.parse(el.dataset.updated!) > 36 * 3600_000);
+  });
+</script>

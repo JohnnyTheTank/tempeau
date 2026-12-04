@@ -1,0 +1,162 @@
+---
+import Base from '../layouts/Base.astro';
+import HubHero from '../components/HubHero.astro';
+import AdSlot from '../components/AdSlot.astro';
+import SpotTable from '../components/SpotTable.astro';
+import SpotList from '../components/SpotList.astro';
+import PhotoCards from '../components/PhotoCards.astro';
+import GroupTable from '../components/GroupTable.astro';
+import MonthGrid from '../components/MonthGrid.astro';
+import HeatCalendar from '../components/HeatCalendar.astro';
+import {
+  seas, regions, departments, byWaterTemp, mapPoints, seaUrl, seaMonthUrl, spotUrl, countryUrl, regionUrl, deptUrl, homeUrl, sectionUrl,
+  average, averageNormal, groupHistory, groupPhoto, groupMonth, rangeNow, seaForms, CURRENT_MONTH, type SeaGroup,
+} from '../lib/data';
+import { breadcrumbLd } from '../lib/seo';
+import { T, proseOf, type Lang } from '../i18n';
+
+interface Props { sea: SeaGroup; alts: Partial<Record<Lang, string>> }
+const { sea, alts } = Astro.props;
+const lang = sea.lang;
+const t = T(lang);
+const f = seaForms(sea.sea, lang);
+const ranked = byWaterTemp(sea.spots).filter((s) => s.water != null);
+const avg = average(sea.spots);
+const range = rangeNow(sea.spots);
+const seen = new Map<string, number>();
+const diverse = ranked.filter((s) => { const n = seen.get(s.countryKey) ?? 0; seen.set(s.countryKey, n + 1); return n < 1; });
+const group = groupHistory(sea.spots);
+const byCountry = [...new Set(sea.spots.map((s) => s.countryKey))]
+  .map((key) => {
+    const list = sea.spots.filter((s) => s.countryKey === key);
+    return { key, slug: list[0].countrySlug, name: list[0].country, spots: list, avg: average(list), range: rangeNow(list), photo: groupPhoto(list) };
+  })
+  .sort((a, b) => (b.avg ?? 0) - (a.avg ?? 0));
+// French coast of this sea, by département (what French readers search: "température eau Vendée").
+const ids = new Set(sea.spots.map((s) => s.id));
+const depts = departments(lang).map((d) => ({ ...d, spots: d.spots.filter((s) => ids.has(s.id)) })).filter((d) => d.spots.length);
+const regs = regions(lang).filter((r) => r.spots.some((s) => ids.has(s.id)));
+const now = groupMonth(sea.spots, CURRENT_MONTH);
+const months = Array.from({ length: 12 }, (_, i) => groupMonth(sea.spots, i));
+const others = seas(lang).filter((x) => x.sea !== sea.sea);
+
+const crumbs = [{ name: t.ui.home, url: homeUrl(lang) }, { name: t.ui.seas, url: sectionUrl(lang, 'seas') }, { name: sea.name, url: seaUrl(sea.sea, lang) }];
+const title = t.sea.title(f);
+const description = t.sea.description(f, avg != null ? t.num(avg) : null, range ? [t.num(range.min), t.num(range.max)] : null, sea.spots.length);
+const intro = proseOf(lang).hubIntro(sea.spots, f.in, sea.sea, group.normals, group.period);
+const photo = groupPhoto(sea.spots);
+const m = t.months[CURRENT_MONTH];
+---
+<Base lang={lang} alts={alts} image={photo} title={title} description={description} jsonLd={[breadcrumbLd(crumbs, Astro.site!)]}>
+  <HubHero
+    slot="hero"
+    lang={lang}
+    image={photo}
+    title={t.seaTitle(f)}
+    crumbs={crumbs}
+    figure={avg}
+    figureLabel={t.sea.avgOver(sea.spots.length)}
+    normal={averageNormal(sea.spots)}
+    lead={ranked.length > 1 ? t.fromTo(ranked.at(-1)!.water!, ranked.at(-1)!.name, ranked[0].water!, ranked[0].name) : undefined}
+    points={mapPoints(sea.spots)}
+    topTitle={t.sea.topByCountry}
+    top={diverse.slice(0, 5).map((s) => ({ name: s.name, url: spotUrl(s), water: s.water, sub: s.country }))}
+  />
+
+  <AdSlot id="sea-top" size="leader" lang={lang} />
+
+  <section class="section cols">
+    <div>
+      <h2>{t.sea.today(f.short)}</h2>
+      {now && (
+        <p class="muted">
+          {t.sea.normalOfMonth(m, t.num(now.avg, 1), t.num(now.min, 1), t.num(now.max, 1))}
+          <br /><a href={seaMonthUrl(sea.sea, CURRENT_MONTH, lang)}>{t.sea.monthLink(f, m)}</a>
+        </p>
+      )}
+    </div>
+    <div class="prose">{intro.map((p) => <p>{p}</p>)}</div>
+  </section>
+
+  <PhotoCards
+    lang={lang}
+    title={t.sea.whereToday(f)}
+    items={byCountry.map((c) => ({ name: c.name, sub: c.range ? t.range(`${t.num(c.range.min, 0)}°`, `${t.num(c.range.max, 0)}°`) : t.places(c.spots.length), url: countryUrl({ lang, countrySlug: c.slug }), avg: c.avg, photo: c.photo }))}
+  />
+  <GroupTable
+    lang={lang}
+    nameLabel={t.ui.table.country}
+    avgLabel={t.ui.table.today}
+    rows={byCountry.map((c) => ({ name: c.name, url: countryUrl({ lang, countrySlug: c.slug }), sub: t.places(c.spots.length), avg: c.avg, min: c.range?.min, max: c.range?.max }))}
+  />
+
+  {depts.length > 1 && (
+    <section class="section">
+      <div class="section-head">
+        <h2>{t.sea.frenchCoast}</h2>
+      </div>
+      <GroupTable
+        lang={lang}
+        nameLabel={t.ui.table.dept}
+        avgLabel={t.ui.table.today}
+        rows={depts.map((d) => { const r = rangeNow(d.spots); return { name: d.name, url: deptUrl(d), sub: d.region, avg: average(d.spots), min: r?.min, max: r?.max }; })}
+      />
+    </section>
+  )}
+
+  <section class="section">
+    <div class="section-head">
+      <h2>{t.sea.warmest}</h2>
+    </div>
+    <SpotTable lang={lang} spots={sea.spots} limit={15} perGroup={{ key: (s) => s.regionKey, max: 1 }} />
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>{t.sea.coldest}</h2>
+    </div>
+    <SpotTable lang={lang} spots={sea.spots} limit={5} perGroup={{ key: (s) => s.regionKey, max: 1 }} coldest />
+  </section>
+
+  <AdSlot id="sea-mid" size="leader" lang={lang} />
+
+  <section class="section">
+    <div class="section-head">
+      <h2>{t.sea.byMonth(f)}</h2>
+    </div>
+    <MonthGrid lang={lang} values={months.map((x) => x?.avg ?? null)} ranges={months.map((x) => (x ? { min: x.min, max: x.max } : null))} url={(i) => seaMonthUrl(sea.sea, i, lang)} />
+  </section>
+
+  {group.history.length > 0 && (
+    <section class="section">
+      <div class="section-head">
+        <h2>{t.ui.lastYears}</h2>
+      </div>
+      <HeatCalendar lang={lang} history={group.history} normals={group.normals} period={group.period} />
+    </section>
+  )}
+
+  <section class="section">
+    <div class="section-head">
+      <h2>{t.sea.allTowns(f)}</h2>
+    </div>
+    {byCountry.map((c) => (
+      <details class="fold" open={byCountry.length === 1 || undefined}>
+        <summary><span>{c.name}</span><small class="muted">{t.places(c.spots.length)}</small></summary>
+        {regs.filter((r) => r.countryKey === c.key).map((r) => (
+          <div class="fold-group">
+            <h3><a href={regionUrl(r)}>{r.name}</a></h3>
+            <SpotList spots={r.spots.filter((s) => ids.has(s.id))} sort />
+          </div>
+        ))}
+      </details>
+    ))}
+  </section>
+
+  <section class="section">
+    <h2>{t.sea.others}</h2>
+    <ul class="chips">
+      {others.map((x) => <li><a href={seaUrl(x.sea, lang)}>{x.name}</a></li>)}
+    </ul>
+  </section>
+</Base>

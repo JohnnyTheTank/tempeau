@@ -1,0 +1,18 @@
+---
+// Ad placement with a fixed reserved height (no layout shift), labelled "Publicité" / "Advertisement"…
+// Formats: rect = 300×250 (all screens), leader = 728×90 on desktop / 300×250 on mobile, rail = 300×600 sticky in a side column.
+// `on` limits a placement to one screen size, so mobile and desktop each get the right ad count.
+// Rules: .claude/skills/ux-tempeau/SKILL.md (never over content, never touching links or the map).
+import { ADS } from '../site';
+import { T, type Lang } from '../i18n';
+interface Props { id: string; lang: Lang; size?: 'rect' | 'leader' | 'rail'; on?: 'all' | 'mobile' | 'desktop' }
+const { id, lang, size = 'rect', on = 'all' } = Astro.props;
+const unit = ADS.client && ADS.slots[size];
+const label = T(lang).ui.ad;
+---
+<aside class:list={['ad', `ad-${size}`, on !== 'all' && `only-${on}`]} aria-label={label}>
+  <span class="ad-label">{label}</span>
+  <div class="ad-box" data-ad-id={id}>
+    {unit && <ins class="adsbygoogle" style="display:block;width:100%;height:100%" data-ad-client={ADS.client} data-ad-slot={unit} data-full-width-responsive="false"></ins>}
+  </div>
+</aside>

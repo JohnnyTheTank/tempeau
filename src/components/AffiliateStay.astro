@@ -1,0 +1,20 @@
+---
+// "Where to stay" block, shown only once an affiliate id is set in src/site.ts. One affiliate block per page at most.
+import { AFFILIATE } from '../site';
+import { T, type Lang } from '../i18n';
+interface Props { place: string; at: string; lang: Lang }
+const { place, at, lang } = Astro.props;
+const t = T(lang);
+const bookingLang = { fr: 'fr', en: 'en-gb', de: 'de', it: 'it' }[lang];
+const url = AFFILIATE.bookingAid
+  ? `https://www.booking.com/searchresults.${bookingLang}.html?ss=${encodeURIComponent(place)}&aid=${AFFILIATE.bookingAid}&lang=${bookingLang}`
+  : null;
+---
+{url && (
+  <aside class="affiliate">
+    <p class="ad-label">{t.ui.affiliate.label}</p>
+    <p class="affiliate-title">{t.ui.affiliate.title(at)}</p>
+    <p class="affiliate-text">{t.ui.affiliate.text}</p>
+    <a class="affiliate-link" href={url} rel="sponsored noopener" target="_blank">{t.ui.affiliate.link}</a>
+  </aside>
+)}

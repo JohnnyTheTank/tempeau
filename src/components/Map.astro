@@ -1,0 +1,183 @@
+---
+// Interactive map (MapLibre GL + OpenFreeMap vector tiles, free & keyless).
+// The library is only downloaded when the map scrolls into view.
+// Points are inlined, or loaded from `src` (e.g. /points.json) for the big Europe map.
+import { tempColor } from '../lib/format';
+import { T, type Lang } from '../i18n';
+
+type Point = { i?: number; m?: number; n: string; r?: string; a: number; o: number; u: string; w: number | null; p: number };
+interface Props {
+  points?: Point[];
+  src?: string;
+  center?: [number, number]; // [lon, lat]
+  bounds?: [[number, number], [number, number]]; // [[west, south], [east, north]], fitted around overlays
+  zoom?: number;
+  small?: boolean;
+  highlight?: string; // url of the current spot
+  label: string;
+  lang: Lang;
+}
+const { points, src, center, zoom, bounds, small = false, highlight, label, lang } = Astro.props;
+const m = T(lang).ui.map;
+const i18n = { lang, ctrl: m.ctrl, mac: m.mac, touch: m.touch, more: m.more, dec: T(lang).num(1.5, 1).charAt(1) };
+const legend = [8, 12, 15, 18, 21, 24, 27, 30];
+// Big maps (seas, countries, months: up to 3 000 places) would put several hundred kB of JSON in the HTML.
+// They point to the shared /{lang}/points.json instead, with the list of places to show (and the month for normals).
+const BIG = 150;
+const shared = points && points.length > BIG && points.every((p) => p.i != null)
+  ? { src: `/${lang}/points.json`, pick: points.map((p) => p.i), month: points[0].m }
+  : null;
+const cfg = shared ? { ...shared, center, zoom, bounds, highlight, i18n } : { points, src, center, zoom, bounds, highlight, i18n };
+---
+<div class:list={['map', { small }]} data-map={JSON.stringify(cfg)} role="region" aria-label={label}></div>
+<div class="map-legend" aria-hidden="true">{legend.map((t) => <span style={`flex:1;background:${tempColor(t)}`} />)}</div>
+<div class="map-legend-labels" aria-hidden="true"><span>8°C</span><span>18°C</span><span>30°C</span></div>
+
+<script>
+  import { tempColor } from '../lib/format';
+
+  const STYLE = 'https://tiles.openfreemap.org/styles/positron';
+
+  // Places picked from the shared file by position; on month pages the figure is that month's normal.
+  async function loadShared(cfg: any) {
+    const [all, normals] = await Promise.all([
+      fetch(cfg.src).then((r) => r.json()),
+      cfg.month != null ? fetch('/normals.json').then((r) => r.json()) : null,
+    ]);
+    if (!cfg.pick) return all;
+    return cfg.pick.map((i: number) => (normals ? { ...all[i], w: normals[i][cfg.month] } : all[i]));
+  }
+
+  async function init(el: HTMLElement) {
+    const cfg = JSON.parse(el.dataset.map!);
+    const [maplibregl, { default: workerUrl }, , points] = await Promise.all([
+      import('maplibre-gl'),
+      // MapLibre v6 ships its worker separately; let Vite bundle it with its shared chunk.
+      import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
+      // CSS as a URL, added on demand: a plain import would put an 83 kB blocking stylesheet in every page's <head>.
+      import('maplibre-gl/dist/maplibre-gl.css?url').then(({ default: href }) => new Promise((ok) => {
+        const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href, onload: ok, onerror: ok });
+        document.head.append(l);
+      })),
+      cfg.points ?? loadShared(cfg),
+    ]);
+    maplibregl.setWorkerUrl(workerUrl);
+    const map = new maplibregl.Map({
+      container: el,
+      style: STYLE,
+      center: cfg.center ?? [10, 48],
+      zoom: cfg.zoom ?? 3.3,
+      attributionControl: { compact: true },
+      // Cooperative gestures: the map never traps page scrolling (two fingers / Ctrl + wheel to move it).
+      cooperativeGestures: true,
+      locale: {
+        'CooperativeGesturesHandler.WindowsHelpText': cfg.i18n.ctrl,
+        'CooperativeGesturesHandler.MacHelpText': cfg.i18n.mac,
+        'CooperativeGesturesHandler.MobileHelpText': cfg.i18n.touch,
+      },
+    });
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+
+    const features = points.map((p: any) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [p.o, p.a] },
+      properties: {
+        name: p.n, region: p.r ?? '', url: p.u, pop: p.p, w: p.w ?? -99,
+        color: tempColor(p.w),
+        t: p.w == null ? '–' : `${Math.round(p.w)}°`,
+        hl: p.u === cfg.highlight ? 1 : 0,
+      },
+    }));
+
+    if (!cfg.center && (cfg.bounds || features.length > 1)) {
+      const b = new maplibregl.LngLatBounds();
+      if (cfg.bounds) cfg.bounds.forEach((c: [number, number]) => b.extend(c));
+      else features.forEach((f: any) => b.extend(f.geometry.coordinates));
+      map.fitBounds(b, { padding: 30, maxZoom: 10, duration: 0 });
+    }
+
+    map.on('load', () => {
+      // Recolour the basemap to the site's paper/sea palette, and use place names in the page's language where available.
+      for (const layer of map.getStyle().layers) {
+        if (layer.type === 'background') map.setPaintProperty(layer.id, 'background-color', '#efe9dc');
+        if (layer.type === 'fill' && /water|ocean|sea/.test(layer.id)) map.setPaintProperty(layer.id, 'fill-color', '#c3d3da');
+        if (layer.type === 'fill' && /landcover|landuse|park|wood|grass/.test(layer.id)) map.setPaintProperty(layer.id, 'fill-opacity', 0.25);
+        if (layer.type === 'symbol' && map.getLayoutProperty(layer.id, 'text-field')) {
+          map.setLayoutProperty(layer.id, 'text-field', ['coalesce', ['get', `name:${cfg.i18n.lang}`], ['get', 'name']]);
+        }
+      }
+      map.addSource('spots', { type: 'geojson', data: { type: 'FeatureCollection', features } });
+      const big = ['==', ['get', 'hl'], 1];
+      map.addLayer({
+        id: 'spots-circle', type: 'circle', source: 'spots',
+        layout: { 'circle-sort-key': ['get', 'pop'] },
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, ['case', big, 7, 3.5], 6, ['case', big, 14, 7], 8, ['case', big, 17, 13]],
+          'circle-color': ['get', 'color'],
+          'circle-stroke-color': ['case', big, '#102a43', '#ffffff'],
+          'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 3, 0.6, 7, 2],
+        },
+      });
+      // Temperatures and names: most populated places win label collisions.
+      map.addLayer({
+        id: 'spots-temp', type: 'symbol', source: 'spots', minzoom: 7,
+        layout: {
+          'text-field': ['get', 't'], 'text-size': 11, 'text-font': ['Noto Sans Bold'],
+          'symbol-sort-key': ['-', 0, ['get', 'pop']], 'text-allow-overlap': false,
+        },
+        paint: { 'text-color': '#ffffff' },
+      });
+      map.addLayer({
+        id: 'spots-name', type: 'symbol', source: 'spots', minzoom: 6,
+        layout: {
+          'text-field': ['get', 'name'], 'text-size': 12, 'text-offset': [0, 1.5], 'text-anchor': 'top',
+          'text-font': ['Noto Sans Regular'], 'symbol-sort-key': ['-', 0, ['get', 'pop']],
+        },
+        paint: { 'text-color': '#102a43', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
+      });
+
+      const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+      const fr1 = (v: number) => v.toFixed(1).replace('.', cfg.i18n.dec);
+
+      // Hover: light tooltip (mouse only). Click: card with a link to the spot page.
+      const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10, className: 'map-tip' });
+      const card = new maplibregl.Popup({ closeButton: true, closeOnClick: true, offset: 12, maxWidth: '260px', className: 'map-card' });
+      map.on('mousemove', 'spots-circle', (e) => {
+        const f = e.features?.[0];
+        if (!f) return;
+        map.getCanvas().style.cursor = 'pointer';
+        if (card.isOpen()) return;
+        tip.setLngLat((f.geometry as any).coordinates).setHTML(`<strong>${esc(f.properties.name)}</strong> · ${f.properties.t}`).addTo(map);
+      });
+      map.on('mouseleave', 'spots-circle', () => { map.getCanvas().style.cursor = ''; tip.remove(); });
+      map.on('click', 'spots-circle', (e) => {
+        const f = e.features?.[0];
+        if (!f) return;
+        const p = f.properties;
+        tip.remove();
+        card.setLngLat((f.geometry as any).coordinates).setHTML(
+          `<div class="map-card-name">${esc(p.name)}</div>`
+          + (p.region ? `<div class="map-card-region">${esc(p.region)}</div>` : '')
+          + `<div class="map-card-temp" style="--c:${p.color}">${p.w > -99 ? `${fr1(p.w)}°C` : '—'}</div>`
+          + `<a class="map-card-link" href="${p.url}">${esc(cfg.i18n.more)}</a>`,
+        ).addTo(map);
+      });
+    });
+  }
+
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      io.unobserve(e.target);
+      init(e.target as HTMLElement);
+    }
+  }, { rootMargin: '200px' });
+  // MapLibre is ~250 kB gzipped and heavy to parse on a phone. Wait for the visitor's first gesture (scroll, touch,
+  // mouse, key) so the figure and text paint first; then the map loads as soon as it is near the screen.
+  const START = ['scroll', 'pointerdown', 'pointermove', 'touchstart', 'keydown', 'wheel'];
+  const start = () => {
+    START.forEach((ev) => removeEventListener(ev, start));
+    document.querySelectorAll<HTMLElement>('[data-map]').forEach((el) => io.observe(el));
+  };
+  START.forEach((ev) => addEventListener(ev, start, { once: true, passive: true }));
+</script>

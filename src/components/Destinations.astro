@@ -1,0 +1,60 @@
+---
+// Photo cards leading to the main hubs (seas, regions, countries), each with today's average water temperature.
+// Photos: Wikimedia Commons, free licences, credited on the photo credits page (src/assets/dest/credits.json).
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import TempPill from './TempPill.astro';
+import { seas, regions, countries, average, seaUrl, regionUrl, countryUrl, seaForms } from '../lib/data';
+import { T, type Lang } from '../i18n';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = T(lang);
+const photos = import.meta.glob<{ default: ImageMetadata }>('../assets/dest/*.jpg', { eager: true });
+const photo = (k: string) => photos[`../assets/dest/${k}.jpg`].default;
+
+const sea = (s: 'mediterranee' | 'atlantique' | 'manche') => ({ name: seaForms(s, lang).short, sub: '', url: seaUrl(s, lang), spots: seas(lang).find((x) => x.sea === s)!.spots });
+const region = (key: string, name?: string) => {
+  const r = regions(lang).find((x) => x.key === key)!;
+  return { name: name ?? r.name, sub: r.country, url: regionUrl(r), spots: r.spots };
+};
+const country = (key: string) => {
+  const c = countries(lang).find((x) => x.key === key)!;
+  return { name: c.name, sub: '', url: countryUrl(c), spots: c.spots };
+};
+const RIVIERA: Record<Lang, string> = { fr: "Côte d'Azur", en: 'French Riviera', de: "Côte d'Azur", it: 'Costa Azzurra' };
+
+const DEST = [
+  { key: 'mediterranee', ...sea('mediterranee') },
+  { key: 'corse', ...region('france/corse') },
+  { key: 'cote-azur', ...region('france/provence-alpes-cote-d-azur', RIVIERA[lang]) },
+  { key: 'atlantique', ...sea('atlantique') },
+  { key: 'bretagne', ...region('france/bretagne') },
+  { key: 'manche', ...sea('manche') },
+  { key: 'espagne', ...country('espagne') },
+  { key: 'italie', ...country('italie') },
+  { key: 'grece', ...country('grece') },
+  { key: 'portugal', ...country('portugal') },
+  { key: 'croatie', ...country('croatie') },
+  { key: 'canaries', ...region('espagne/canaries') },
+].map((d) => ({ ...d, avg: average(d.spots) }));
+---
+<section class="dest">
+  <div class="section-head">
+    <h2>{t.home.whereToGo}</h2>
+  </div>
+  <ul class="dest-grid">
+    {DEST.map((d, i) => (
+      <li>
+        <a href={d.url} class="dest-card">
+          <Image src={photo(d.key)} alt="" widths={[360, 600, 900]} sizes="(min-width: 1100px) 290px, (min-width: 700px) 33vw, 50vw" loading="lazy" decoding="async" />
+          <span class="dest-text">
+            {d.sub && <small>{d.sub}</small>}
+            <strong>{d.name}</strong>
+          </span>
+          <span class="dest-temp"><TempPill t={d.avg} decimals lang={lang} /></span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</section>

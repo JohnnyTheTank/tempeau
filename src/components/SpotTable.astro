@@ -1,0 +1,39 @@
+---
+// Ranking table: spots sorted by current water temperature (warmest first, or coldest first).
+import TempPill from './TempPill.astro';
+import { byWaterTemp, normalNow, spotUrl, regionUrl, type Spot } from '../lib/data';
+import { T, type Lang } from '../i18n';
+interface Props { spots: Spot[]; lang: Lang; showRegion?: boolean; limit?: number; perGroup?: { key: (s: Spot) => string; max: number }; coldest?: boolean }
+const { spots, lang, showRegion = true, limit = Infinity, perGroup, coldest = false } = Astro.props;
+const t = T(lang);
+// Optional variety rule: at most `max` rows per group (e.g. per region), so one area doesn't fill the whole ranking.
+const count = new Map<string, number>();
+const sorted = byWaterTemp(spots);
+if (coldest) sorted.reverse();
+const rows = sorted.filter((s) => s.water != null || !coldest).filter((s) => {
+  if (!perGroup) return true;
+  const k = perGroup.key(s), n = count.get(k) ?? 0;
+  count.set(k, n + 1);
+  return n < perGroup.max;
+}).slice(0, limit);
+---
+<div class="table-wrap">
+  <table class="data">
+    <thead>
+      <tr><th>{t.ui.table.place}</th>{showRegion && <th class="hide-sm">{t.ui.table.region}</th>}<th class="num">{t.ui.table.water}</th><th class="num">{t.ui.table.normal}</th></tr>
+    </thead>
+    <tbody>
+      {rows.map((s) => {
+        const n = normalNow(s);
+        return (
+          <tr>
+            <td><a href={spotUrl(s)}>{s.name}</a></td>
+            {showRegion && <td class="hide-sm"><a href={regionUrl(s)}>{s.region}</a></td>}
+            <td class="num"><TempPill t={s.water} decimals lang={lang} /></td>
+            <td class="num">{n != null ? `${t.num(n, 1)}°` : '—'}</td>
+          </tr>
+        );
+      })}
+    </tbody>
+  </table>
+</div>

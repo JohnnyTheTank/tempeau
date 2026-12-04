@@ -1,0 +1,15 @@
+---
+// Attribution line required by the photo's Creative Commons licence: author, licence (linked), source, modification.
+import type { Photo } from '../lib/data';
+import { licenseUrl } from '../lib/format';
+import { T, type Lang } from '../i18n';
+interface Props { photo: Photo; from?: string; km?: number; lang: Lang }
+const { photo, from, km, lang } = Astro.props;
+const t = T(lang);
+const lic = licenseUrl(photo.license, t.ccLang);
+---
+<p class="photo-credit">
+  {from && t.ui.photo.takenAt(from, km ?? 0)}
+  {t.ui.photo.photo}{lang === 'fr' ? ' :' : ':'} {photo.artist}, {lic ? <a href={lic} rel="license noopener">{photo.license}</a> : photo.license},
+  {' '}<a href={photo.page} rel="noopener">Wikimedia Commons</a>, {t.ui.photo.cropped}.
+</p>

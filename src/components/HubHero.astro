@@ -1,0 +1,70 @@
+---
+// Hub hero (home, seas, countries, regions, months): a photo banner with the title, then the answer
+// (freshness, figure, gauge, warmest places) next to the map. The map stays in the page flow, never full screen.
+// No ad ever sits on the map (.claude/skills/ux-tempeau/SKILL.md).
+import Map from './Map.astro';
+import Breadcrumbs, { type Crumb } from './Breadcrumbs.astro';
+import TempPill from './TempPill.astro';
+import Gauge from './Gauge.astro';
+import PhotoCredit from './PhotoCredit.astro';
+import LiveBadge from './LiveBadge.astro';
+import { photoSrc, type Photo } from '../lib/data';
+import { T, type Lang } from '../i18n';
+
+type Point = { n: string; r?: string; a: number; o: number; u: string; w: number | null; p: number };
+interface Props {
+  lang: Lang;
+  title: string;
+  lead?: string;
+  crumbs?: Crumb[];
+  image?: Photo | null;
+  figure?: number | null; // average water temperature
+  figureLabel?: string;   // label above the figure ("Moyenne aujourd'hui")
+  normal?: number | null;
+  points?: Point[];
+  src?: string;
+  center?: [number, number];
+  bounds?: [[number, number], [number, number]];
+  zoom?: number;
+  top?: { name: string; url: string; water: number | null; sub?: string }[];
+  topTitle?: string;
+  live?: boolean; // false on month pages: their figures are normals, not today's measurements
+}
+const { lang, title, lead, crumbs, image = null, figure = null, figureLabel, normal = null, points, src, center, zoom, bounds, top = [], topTitle, live = true } = Astro.props;
+const t = T(lang);
+---
+<div class="wrap hub-hero">
+  {crumbs && crumbs.length > 1 && <Breadcrumbs items={crumbs} lang={lang} />}
+  <div class:list={['photo-banner', { 'no-photo': !image }]}>
+    {image && <img src={photoSrc(image, 960)} srcset={`${photoSrc(image, 500)} 500w, ${photoSrc(image, 960)} 960w`} sizes="(min-width: 1240px) 1200px, 100vw" alt="" width={image.w} height={image.h} fetchpriority="high" crossorigin="anonymous" />}
+    <div class="photo-banner-text">
+      <h1>{title}</h1>
+    </div>
+    {image && <PhotoCredit photo={image} lang={lang} />}
+  </div>
+
+  <div class="hub-body">
+    <div class="hub-info">
+      {live && <LiveBadge lang={lang} />}
+      {figure != null && (
+        <>
+          <p class="hub-label">{figureLabel ?? t.ui.hub.avgToday}</p>
+          <div class="hub-fig">{t.num(figure, 1)}°</div>
+          <Gauge value={figure} normal={normal} lang={lang} />
+        </>
+      )}
+      {lead && <p class="hub-lead">{lead}</p>}
+    </div>
+    <div class="hub-map">
+      <Map points={points} src={src} center={center} zoom={zoom} bounds={bounds} label={t.ui.map.label(title)} lang={lang} />
+    </div>
+    {top.length > 0 && (
+      <div class="hub-top">
+        <p class="hub-top-title">{topTitle ?? t.ui.hub.warmest}</p>
+        <ol class="rank">
+          {top.map((s) => <li><span><a href={s.url}>{s.name}</a>{s.sub && <small>{s.sub}</small>}</span><TempPill t={s.water} decimals lang={lang} /></li>)}
+        </ol>
+      </div>
+    )}
+  </div>
+</div>

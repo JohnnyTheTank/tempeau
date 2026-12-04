@@ -1,0 +1,36 @@
+---
+// Areas × months grid of 10-year monthly normals: where the water is warm, and when, at a glance.
+// Each cell links to that area's month page when there is one. Scrolls sideways on phones, names stay pinned.
+import { tempColor, tempInk } from '../lib/format';
+import { CURRENT_MONTH } from '../lib/data';
+import { T, type Lang } from '../i18n';
+interface Props {
+  rows: { name: string; url: string; values: (number | null)[]; monthUrl?: ((i: number) => string) | null }[];
+  label: string;
+  lang: Lang;
+}
+const { rows, label, lang } = Astro.props;
+const t = T(lang);
+---
+<div class="matrix" tabindex="0" role="region" aria-label={label}>
+  <table>
+    <thead>
+      <tr><th class="row" scope="col"><span class="sr-only">{label}</span></th>{t.months.map((m, i) => <th scope="col" class:list={{ now: i === CURRENT_MONTH }}>{m.slice(0, 3)}</th>)}</tr>
+    </thead>
+    <tbody>
+      {rows.map((r) => (
+        <tr>
+          <th class="row" scope="row"><a href={r.url}>{r.name}</a></th>
+          {r.values.map((v, i) => {
+            if (v == null) return <td class="empty"></td>;
+            const style = `background:${tempColor(v)};color:${tempInk(v)}`;
+            const title = t.ui.heat.matrixTitle(r.name, t.months[i], t.num(v, 1));
+            return r.monthUrl
+              ? <td class:list={{ now: i === CURRENT_MONTH }} style={style}><a href={r.monthUrl(i)} title={title}>{t.num(v, 0)}</a></td>
+              : <td class:list={{ now: i === CURRENT_MONTH }} style={style} title={title}>{t.num(v, 0)}</td>;
+          })}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>

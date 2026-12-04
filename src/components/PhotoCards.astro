@@ -1,0 +1,49 @@
+---
+// Photo cards for hub pages (regions of a country, towns of a region, countries of a sea),
+// each with today's average water temperature. Photos are Wikimedia Commons thumbnails, credited below the grid.
+import TempPill from './TempPill.astro';
+import { photoSrc, type Photo } from '../lib/data';
+import { licenseUrl } from '../lib/format';
+import { T, type Lang } from '../i18n';
+interface Props {
+  title: string;
+  intro?: string;
+  lang: Lang;
+  items: { name: string; sub?: string; url: string; avg: number | null; photo: Photo | null }[];
+}
+const { title, intro, lang, items } = Astro.props;
+const t = T(lang);
+const credited = items.filter((i) => i.photo);
+const colon = lang === 'fr' ? ' :' : ':';
+---
+<section class="dest">
+  <div class="section-head">
+    <h2>{title}</h2>
+    {intro && <p>{intro}</p>}
+  </div>
+  <ul class="dest-grid">
+    {items.map((d) => (
+      <li>
+        <a href={d.url} class:list={['dest-card', { 'no-photo': !d.photo }]}>
+          {d.photo && <img src={photoSrc(d.photo, 500)} srcset={`${photoSrc(d.photo, 330)} 330w, ${photoSrc(d.photo, 500)} 500w, ${photoSrc(d.photo, 960)} 960w`} sizes="(min-width: 1100px) 290px, (min-width: 700px) 33vw, 50vw" alt="" loading="lazy" decoding="async" crossorigin="anonymous" width={d.photo.w} height={d.photo.h} />}
+          <span class="dest-text">
+            {d.sub && <small>{d.sub}</small>}
+            <strong>{d.name}</strong>
+          </span>
+          <span class="dest-temp"><TempPill t={d.avg} decimals lang={lang} /></span>
+        </a>
+      </li>
+    ))}
+  </ul>
+  {credited.length > 0 && (
+    <details class="credits-more">
+      <summary>{t.ui.photo.credits}</summary>
+      <p>
+        {credited.map((d, i) => {
+          const lic = licenseUrl(d.photo!.license, t.ccLang);
+          return <>{d.name}{colon} {d.photo!.artist}, {lic ? <a href={lic} rel="license noopener">{d.photo!.license}</a> : d.photo!.license}, <a href={d.photo!.page} rel="noopener">{t.ui.photo.source}</a>{i < credited.length - 1 ? ' · ' : `. ${t.ui.photo.footer}`}</>;
+        })}
+      </p>
+    </details>
+  )}
+</section>

@@ -1,0 +1,235 @@
+---
+// Site header: logo, main links on desktop, search, language and menu on every screen size.
+// Search and menu are <dialog>s; without JS the buttons fall back to the footer navigation.
+// The language switcher is a <details> (works without JS) linking to the same page in each language.
+import { navData, monthUrl, sectionUrl, homeUrl, spotIn, spotUrl, CURRENT_MONTH } from '../lib/data';
+import { SEGMENTS } from '../i18n/places';
+import { T, LANGS, LANG_META, type Lang } from '../i18n';
+import TempPill from './TempPill.astro';
+
+interface Props { lang: Lang; alts: Partial<Record<Lang, string>> }
+const { lang, alts } = Astro.props;
+const t = T(lang);
+const { seas, countries } = navData(lang);
+const seg = SEGMENTS[lang];
+const path = Astro.url.pathname;
+// Main sections, like the travel sites people know: by country, by month, by sea. Each opens a panel on hover/focus
+// (desktop); the link itself goes to the section's index page.
+const rest = path.slice(lang.length + 1); // "/mers/atlantique/"
+const isMonth = new RegExp(`(^|/)${seg.months}/|^/${seg.seas}/[^/]+/[a-z]+/$`).test(rest);
+const isSea = !isMonth && rest.startsWith(`/${seg.seas}/`);
+const isGuide = rest.startsWith(`/${seg.guides}/`);
+const fixed = [seg.legal, seg.privacy, seg.credits].map((s) => `/${s}/`);
+const isCountry = !isMonth && !isSea && !isGuide && rest !== '/' && !fixed.includes(rest);
+
+// Shown in the search while the field is empty: places people look up most (French ids, the same in every language).
+const POPULAR: Record<Lang, string[]> = {
+  fr: ['france-provence-alpes-cote-d-azur-nice', 'france-provence-alpes-cote-d-azur-marseille', 'france-nouvelle-aquitaine-biarritz', 'france-nouvelle-aquitaine-arcachon', 'france-bretagne-saint-malo', 'france-corse-ajaccio', 'espagne-iles-baleares-palma', 'grece-crete-heraklion'],
+  en: ['espagne-iles-baleares-palma', 'espagne-andalousie-malaga', 'portugal-faro-albufeira', 'france-provence-alpes-cote-d-azur-nice', 'malte-valletta-la-valette', 'grece-crete-heraklion', 'croatie-dubrovnik-neretva-dubrovnik', 'chypre-limassol-limassol'],
+  de: ['espagne-iles-baleares-palma', 'grece-egee-meridionale-rhodes', 'grece-crete-heraklion', 'croatie-istrie-pula', 'croatie-split-dalmatie-split', 'italie-venetie-venise', 'portugal-faro-albufeira', 'france-provence-alpes-cote-d-azur-nice'],
+  it: ['italie-campanie-naples', 'italie-sicile-palerme', 'italie-sardaigne-cagliari', 'italie-pouilles-bari', 'italie-ligurie-genes', 'espagne-iles-baleares-palma', 'croatie-split-dalmatie-split', 'grece-crete-heraklion'],
+};
+const popular = POPULAR[lang].map((id) => spotIn(lang, id)).filter(Boolean).map((s) => spotUrl(s));
+const strings = { ...t.ui.search, none: t.ui.search.none('%s'), far: t.ui.search.far(-1), decimal: t.num(1.5, 1).charAt(1) };
+---
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a href={homeUrl(lang)} class="logo" aria-label={t.ui.homeAria}><span class="logo-text">seatemp<span>.</span></span></a>
+    <nav class="nav-desktop" aria-label={t.ui.mainNav}>
+      <div class="nav-item">
+        <a href={sectionUrl(lang, 'countries')} aria-current={isCountry ? 'true' : undefined}>{t.ui.countries}</a>
+        <div class="nav-panel nav-panel-wide">
+          <ul class="menu-list two">{countries.map((c) => <li><a href={c.url}><span>{c.name}</span><TempPill t={c.avg} lang={lang} /></a></li>)}</ul>
+          <a class="nav-panel-all" href={sectionUrl(lang, 'countries')}>{t.ui.allCountries}</a>
+        </div>
+      </div>
+      <div class="nav-item">
+        <a href={sectionUrl(lang, 'months')} aria-current={isMonth ? 'true' : undefined}>{t.ui.months}</a>
+        <div class="nav-panel">
+          <ul class="nav-months">{t.months.map((m, i) => <li><a href={monthUrl(i, lang)} class:list={{ now: i === CURRENT_MONTH }}>{m}</a></li>)}</ul>
+          <a class="nav-panel-all" href={sectionUrl(lang, 'months')}>{t.ui.allMonths}</a>
+        </div>
+      </div>
+      <div class="nav-item">
+        <a href={sectionUrl(lang, 'seas')} aria-current={isSea ? 'true' : undefined}>{t.ui.seas}</a>
+        <div class="nav-panel">
+          <ul class="menu-list">{seas.map((x) => <li><a href={x.url}><span>{x.name}</span><TempPill t={x.avg} decimals lang={lang} /></a></li>)}</ul>
+          <a class="nav-panel-all" href={sectionUrl(lang, 'seas')}>{t.ui.allSeas}</a>
+        </div>
+      </div>
+      <div class="nav-item"><a href={sectionUrl(lang, 'guides')} aria-current={isGuide ? 'true' : undefined}>{t.ui.guides}</a></div>
+    </nav>
+    <div class="header-actions">
+      <a href="#pied" class="search-btn" data-open-search>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2" /><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        <span class="search-btn-label">{t.ui.searchCity}</span>
+      </a>
+      <a href="#pied" class="icon-btn" data-open-menu aria-label={t.ui.menu}>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+      </a>
+      <details class="lang-menu">
+        <summary class="icon-btn" aria-label={`${lang.toUpperCase()}, ${t.ui.language}: ${LANG_META[lang].name}`}>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>
+          <span class="lang-code">{lang.toUpperCase()}</span>
+        </summary>
+        <ul class="lang-list">
+          {LANGS.map((l) => (
+            <li><a href={alts[l] ?? homeUrl(l)} hreflang={LANG_META[l].html} lang={LANG_META[l].html} data-lang={l} aria-current={l === lang ? 'true' : undefined}>{LANG_META[l].name}</a></li>
+          ))}
+        </ul>
+      </details>
+    </div>
+  </div>
+</header>
+
+<dialog class="sheet search-sheet" id="search" aria-label={t.ui.searchDialog} data-lang={lang} data-popular={JSON.stringify(popular)} data-strings={JSON.stringify(strings)}>
+  <form method="dialog" class="sheet-head">
+    <label class="search-field">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2" /><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+      <input type="search" name="q" placeholder={t.ui.searchPlaceholder} autocomplete="off" spellcheck="false" aria-controls="search-results" />
+    </label>
+    <button class="sheet-close" value="close" aria-label={t.ui.close}>{t.ui.close}</button>
+  </form>
+  <button type="button" class="near-btn" data-near-me>
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2" /><circle cx="12" cy="12" r="2" fill="currentColor" /></svg>
+    {t.ui.nearMe}
+  </button>
+  <p class="search-status" aria-live="polite"></p>
+  <ul class="search-results" id="search-results" role="listbox"></ul>
+</dialog>
+
+<dialog class="sheet menu-sheet" id="menu" aria-label={t.ui.menu}>
+  <form method="dialog" class="sheet-head">
+    <span class="logo-text">seatemp<span>.</span></span>
+    <button class="sheet-close" value="close" aria-label={t.ui.close}>{t.ui.close}</button>
+  </form>
+  <button type="button" class="menu-search" data-open-search>
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2" /><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+    {t.ui.searchCity}
+  </button>
+  <p class="menu-title"><a href={sectionUrl(lang, 'countries')}>{t.ui.countries}</a></p>
+  <ul class="menu-list two">
+    {countries.map((c) => <li><a href={c.url}><span>{c.name}</span><TempPill t={c.avg} lang={lang} /></a></li>)}
+  </ul>
+  <p class="menu-title"><a href={sectionUrl(lang, 'months')}>{t.ui.months}</a></p>
+  <ul class="nav-months">
+    {t.months.map((m, i) => <li><a href={monthUrl(i, lang)} class:list={{ now: i === CURRENT_MONTH }}>{m}</a></li>)}
+  </ul>
+  <p class="menu-title"><a href={sectionUrl(lang, 'seas')}>{t.ui.seas}</a></p>
+  <ul class="menu-list">
+    {seas.map((x) => <li><a href={x.url}><span>{x.name}</span><TempPill t={x.avg} decimals lang={lang} /></a></li>)}
+  </ul>
+  <p class="menu-title">{t.ui.further}</p>
+  <ul class="menu-list">
+    <li><a href={sectionUrl(lang, 'guides')}><span>{t.ui.guidesLink}</span></a></li>
+  </ul>
+</dialog>
+
+<script>
+  import { tempColor } from '../lib/format';
+
+  type P = { n: string; r: string; c: string; a: number; o: number; u: string; w: number | null; p: number; x?: string };
+  const search = document.getElementById('search') as HTMLDialogElement;
+  const menu = document.getElementById('menu') as HTMLDialogElement;
+  const input = search.querySelector('input')!;
+  const list = search.querySelector('.search-results')!;
+  const status = search.querySelector('.search-status')!;
+  const lang = search.dataset.lang!;
+  const POPULAR: string[] = JSON.parse(search.dataset.popular!);
+  const S = JSON.parse(search.dataset.strings!) as Record<string, string>;
+  let points: Promise<P[]> | null = null;
+  const load = () => (points ??= fetch(`/${lang}/points.json`).then((r) => r.json()));
+  const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[-']/g, ' ');
+  let index: { p: P; k: string[] }[] | null = null;
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const temp = (w: number | null) => (w == null ? '–' : `${w.toFixed(1).replace('.', S.decimal)}°`);
+
+  function render(items: { p: P; extra?: string }[]) {
+    list.innerHTML = items.map(({ p, extra }, i) => `<li role="option"${i === 0 ? ' aria-selected="true"' : ''}><a href="${p.u}">`
+      + `<span><strong>${esc(p.n)}</strong><small>${esc(extra ?? `${p.r}, ${p.c}`)}</small></span>`
+      + `<span class="t" style="--c:${tempColor(p.w)}">${temp(p.w)}</span></a></li>`).join('');
+  }
+
+  async function popular() {
+    const pts = await load();
+    const items = POPULAR.map((u) => pts.find((p) => p.u === u)).filter((p): p is P => !!p);
+    status.textContent = S.popular;
+    render(items.map((p) => ({ p })));
+  }
+
+  async function query(q: string) {
+    const nq = norm(q.trim());
+    status.textContent = '';
+    if (nq.length < 2) { if (!nq) popular(); else list.innerHTML = ''; return; }
+    const pts = await load();
+    // The name in this language first, then its names in the other languages (Napoli, Neapel, Naples).
+    index ??= pts.map((p) => ({ p, k: [p.n, ...(p.x ? p.x.split('|') : [])].map(norm) }));
+    const score = (k: string) => (k.startsWith(nq) ? 3 : k.includes(` ${nq}`) ? 2 : k.includes(nq) ? 1 : 0);
+    const hits = index
+      .map(({ p, k }) => ({ p, s: Math.max(...k.map(score)) }))
+      .filter((h) => h.s > 0)
+      .sort((a, b) => b.s - a.s || b.p.p - a.p.p)
+      .slice(0, 8);
+    render(hits);
+    if (!hits.length) status.textContent = S.none.replace('%s', q.trim());
+  }
+
+  function nearMe() {
+    if (!navigator.geolocation) { status.textContent = S.noGeo; return; }
+    status.textContent = S.locating;
+    list.innerHTML = '';
+    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+      const pts = await load();
+      const rad = Math.PI / 180;
+      const km = (p: P) => {
+        const dLat = (p.a - coords.latitude) * rad, dLon = (p.o - coords.longitude) * rad;
+        const h = Math.sin(dLat / 2) ** 2 + Math.cos(coords.latitude * rad) * Math.cos(p.a * rad) * Math.sin(dLon / 2) ** 2;
+        return 12742 * Math.asin(Math.sqrt(h));
+      };
+      const near = pts.map((p) => ({ p, d: km(p) })).sort((a, b) => a.d - b.d).slice(0, 8);
+      status.textContent = near[0].d > 300 ? S.far.replace('-1', String(Math.round(near[0].d))) : S.near;
+      render(near.map(({ p, d }) => ({ p, extra: `${Math.round(d)} km · ${p.r}` })));
+    }, () => { status.textContent = S.denied; }, { timeout: 10000, maximumAge: 600000 });
+  }
+
+  function openSearch(near = false) {
+    if (menu.open) menu.close();
+    search.showModal();
+    load();
+    if (near) nearMe(); else { input.focus(); if (!input.value) popular(); }
+  }
+
+  document.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const s = t.closest('[data-open-search]'), m = t.closest('[data-open-menu]'), n = t.closest('[data-near-me]');
+    const l = t.closest<HTMLElement>('[data-lang]');
+    if (n) { e.preventDefault(); search.open ? nearMe() : openSearch(true); }
+    else if (s) { e.preventDefault(); openSearch(); }
+    else if (m) { e.preventDefault(); menu.showModal(); }
+    // A language chosen by hand wins over the browser's language on the next visit to "/" (functions/index.ts).
+    else if (l?.tagName === 'A') document.cookie = `tempeau_lang=${l.dataset.lang}; path=/; max-age=31536000; samesite=lax`;
+  });
+  // Click on the backdrop closes the sheet.
+  for (const d of [search, menu]) d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+  // The language list closes when clicking elsewhere.
+  const langMenu = document.querySelector<HTMLDetailsElement>('.lang-menu');
+  document.addEventListener('click', (e) => { if (langMenu?.open && !langMenu.contains(e.target as Node)) langMenu.open = false; });
+
+  let timer = 0;
+  input.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(() => query(input.value), 80); });
+  input.addEventListener('keydown', (e) => {
+    const items = [...list.querySelectorAll('li')];
+    const cur = items.findIndex((li) => li.getAttribute('aria-selected') === 'true');
+    if (e.key === 'Enter') { e.preventDefault(); const a = items[Math.max(cur, 0)]?.querySelector('a'); if (a) location.href = a.href; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const next = Math.min(items.length - 1, Math.max(0, cur + (e.key === 'ArrowDown' ? 1 : -1)));
+      items.forEach((li, i) => li.setAttribute('aria-selected', String(i === next)));
+      items[next]?.scrollIntoView({ block: 'nearest' });
+    }
+  });
+  // Keyboard shortcut "/" opens the search, like on most sites.
+  document.addEventListener('keydown', (e) => {
+    if (e.key === '/' && !(e.target as HTMLElement).closest('input, textarea')) { e.preventDefault(); openSearch(); }
+  });
+</script>

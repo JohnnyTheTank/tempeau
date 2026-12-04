@@ -1,0 +1,191 @@
+---
+// Fixed pages in each language: legal notice, privacy, photo credits.
+import Base from '../layouts/Base.astro';
+import credits from '../assets/dest/credits.json';
+import { PUBLISHER } from '../site';
+import { T, type Lang } from '../i18n';
+
+interface Props { lang: Lang; kind: 'legal' | 'privacy' | 'credits'; alts: Partial<Record<Lang, string>> }
+const { lang, kind, alts } = Astro.props;
+const t = T(lang);
+const p = PUBLISHER;
+const hasPublisher = Object.values(p).some(Boolean);
+const creditList = Object.values(credits as Record<string, { name: string; title: string; page: string; license: string; artist: string }>);
+const ccUrl = (license: string) => {
+  const m = /^CC (BY(?:-SA)?) ([0-9.]+)$/.exec(license);
+  return m ? `https://creativecommons.org/licenses/${m[1].toLowerCase()}/${m[2]}/deed.${t.ccLang}` : null;
+};
+const META = {
+  legal: {
+    fr: ['Mentions légales | SeaTemp', 'Mentions légales du site SeaTemp.'],
+    en: ['Legal notice | SeaTemp', 'Legal notice for the SeaTemp website.'],
+    de: ['Impressum | SeaTemp', 'Impressum der Website SeaTemp.'],
+    it: ['Note legali | SeaTemp', 'Note legali del sito SeaTemp.'],
+  },
+  privacy: {
+    fr: ['Politique de confidentialité | SeaTemp', 'Politique de confidentialité et gestion des cookies du site SeaTemp.'],
+    en: ['Privacy policy | SeaTemp', 'Privacy policy and cookies on the SeaTemp website.'],
+    de: ['Datenschutzerklärung | SeaTemp', 'Datenschutz und Cookies auf der Website SeaTemp.'],
+    it: ['Informativa sulla privacy | SeaTemp', 'Informativa sulla privacy e sui cookie del sito SeaTemp.'],
+  },
+  credits: {
+    fr: ['Crédits photos | SeaTemp', 'Auteurs et licences des photos utilisées sur SeaTemp.'],
+    en: ['Photo credits | SeaTemp', 'Authors and licences of the photos used on SeaTemp.'],
+    de: ['Bildnachweis | SeaTemp', 'Urheber und Lizenzen der Fotos auf SeaTemp.'],
+    it: ['Crediti fotografici | SeaTemp', 'Autori e licenze delle foto usate su SeaTemp.'],
+  },
+}[kind][lang];
+const [title, description] = META;
+---
+<Base lang={lang} alts={alts} title={title} description={description} noindex>
+  <article class="legal">
+    <h1>{title.replace(' | SeaTemp', '')}</h1>
+
+    {kind === 'legal' && (
+      <>
+        {hasPublisher && (
+          <section>
+            <h2>{{ fr: 'Éditeur', en: 'Publisher', de: 'Anbieter', it: 'Editore' }[lang]}</h2>
+            <p>
+              {p.name && <>{p.name}<br /></>}
+              {p.address && <>{p.address}<br /></>}
+              {p.email && <>{{ fr: 'Contact : ', en: 'Contact: ', de: 'Kontakt: ', it: 'Contatto: ' }[lang]}{p.email}<br /></>}
+              {p.siren && <>SIREN : {p.siren}</>}
+            </p>
+            {p.director && <p>{{ fr: 'Directeur de la publication : ', en: 'Publication director: ', de: 'Verantwortlich für den Inhalt: ', it: 'Direttore della pubblicazione: ' }[lang]}{p.director}</p>}
+          </section>
+        )}
+        <section>
+          <h2>{{ fr: 'Hébergement', en: 'Hosting', de: 'Hosting', it: 'Hosting' }[lang]}</h2>
+          <p>Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, {{ fr: 'États-Unis', en: 'United States', de: 'USA', it: 'Stati Uniti' }[lang]}.</p>
+        </section>
+        <section>
+          <h2>{{ fr: 'Données', en: 'Data', de: 'Daten', it: 'Dati' }[lang]}</h2>
+          {lang === 'fr' && <p>Les températures de l'eau et les vagues viennent du service Copernicus Marine (modèle océanique) et des relevés satellite de la NOAA (Coral Reef Watch). Elles donnent une bonne idée de la température au large, mais ne garantissent pas celle du bord de l'eau.</p>}
+          {lang === 'en' && <p>The water temperatures and waves come from the Copernicus Marine Service (ocean model) and NOAA satellite readings (Coral Reef Watch). They give a good idea of the temperature just offshore, but are no guarantee of the temperature at the water's edge.</p>}
+          {lang === 'de' && <p>Die Wassertemperaturen und Wellen stammen vom Copernicus Marine Service (Ozeanmodell) und aus Satellitenmessungen der NOAA (Coral Reef Watch). Sie geben einen guten Eindruck von der Temperatur vor der Küste, sind aber keine Garantie für die Temperatur am Ufer.</p>}
+          {lang === 'it' && <p>Le temperature dell'acqua e le onde vengono dal servizio Copernicus Marine (modello oceanico) e dalle misure satellitari della NOAA (Coral Reef Watch). Danno una buona idea della temperatura al largo, ma non garantiscono quella a riva.</p>}
+        </section>
+      </>
+    )}
+
+    {kind === 'privacy' && lang === 'fr' && (
+      <>
+        <p>
+          SeaTemp n'a pas de comptes ni de formulaires : nous ne collectons aucune donnée personnelle nous-mêmes. Le site est hébergé
+          par Cloudflare, qui voit passer les données techniques de chaque visite (adresse IP, navigateur, page demandée) et les
+          utilise pour protéger le site contre les attaques. Quand vous arrivez sur l'adresse principale du site, la langue de votre
+          navigateur sert à vous envoyer vers la bonne version ; elle n'est pas conservée.
+        </p>
+        <h2>Publicité et cookies</h2>
+        <p>
+          Le site n'affiche pas encore de publicité. Le seul cookie est celui qui retient la langue que vous choisissez dans le menu
+          des langues, pour vous la proposer à la visite suivante. Quand des annonces Google AdSense seront ajoutées, Google et ses
+          partenaires pourront utiliser des cookies pour les adapter à vos visites. Une fenêtre vous demandera alors votre accord
+          avant tout dépôt, et vous pourrez changer d'avis à tout moment. Cette page sera mise à jour à ce moment-là.
+          En savoir plus : <a href="https://policies.google.com/technologies/ads" rel="noopener">politique publicitaire de Google</a>.
+        </p>
+        <h2>Cartes</h2>
+        <p>Les cartes sont chargées depuis les serveurs d'OpenFreeMap, qui reçoivent donc votre adresse IP quand une carte s'affiche.</p>
+        <h2>Photos</h2>
+        <p>Les photos des villes et des plages sont chargées depuis les serveurs de Wikimedia, qui reçoivent donc votre adresse IP quand une photo s'affiche.</p>
+      </>
+    )}
+    {kind === 'privacy' && lang === 'en' && (
+      <>
+        <p>
+          SeaTemp has no accounts and no forms: we don't collect any personal data ourselves. The site is hosted by Cloudflare, which
+          sees the technical data of each visit (IP address, browser, page requested) and uses it to protect the site against attacks.
+          When you arrive at the site's main address, your browser's language is used to send you to the right version; it isn't stored.
+        </p>
+        <h2>Advertising and cookies</h2>
+        <p>
+          The site doesn't show any advertising yet. The only cookie is the one that remembers the language you pick in the language
+          menu, so it's offered again on your next visit. When Google AdSense ads are added, Google and its partners may use cookies to
+          tailor them to your visits. A window will then ask for your consent before any cookie is set, and you'll be able to change
+          your mind at any time. This page will be updated then.
+          More information: <a href="https://policies.google.com/technologies/ads" rel="noopener">Google's advertising policy</a>.
+        </p>
+        <h2>Maps</h2>
+        <p>Maps are loaded from OpenFreeMap's servers, which therefore receive your IP address when a map is displayed.</p>
+        <h2>Photos</h2>
+        <p>Photos of towns and beaches are loaded from Wikimedia's servers, which therefore receive your IP address when a photo is displayed.</p>
+      </>
+    )}
+    {kind === 'privacy' && lang === 'de' && (
+      <>
+        <p>
+          SeaTemp hat keine Konten und keine Formulare: Wir erheben selbst keine personenbezogenen Daten. Die Seite wird von Cloudflare
+          gehostet, das die technischen Daten jedes Besuchs (IP-Adresse, Browser, aufgerufene Seite) sieht und nutzt, um die Seite vor
+          Angriffen zu schützen. Wenn Sie die Hauptadresse der Seite aufrufen, wird die Sprache Ihres Browsers genutzt, um Sie zur
+          passenden Version zu leiten; sie wird nicht gespeichert.
+        </p>
+        <h2>Werbung und Cookies</h2>
+        <p>
+          Die Seite zeigt noch keine Werbung. Das einzige Cookie speichert die Sprache, die Sie im Sprachmenü wählen, damit sie beim
+          nächsten Besuch wieder angeboten wird. Wenn Anzeigen von Google AdSense hinzukommen, können Google und seine Partner Cookies
+          nutzen, um sie auf Ihre Besuche abzustimmen. Ein Fenster fragt dann vorher nach Ihrer Einwilligung, die Sie jederzeit
+          widerrufen können. Diese Seite wird dann aktualisiert.
+          Mehr dazu: <a href="https://policies.google.com/technologies/ads" rel="noopener">Werberichtlinien von Google</a>.
+        </p>
+        <h2>Karten</h2>
+        <p>Die Karten werden von den Servern von OpenFreeMap geladen, die dabei Ihre IP-Adresse erhalten.</p>
+        <h2>Fotos</h2>
+        <p>Die Fotos der Orte und Strände werden von den Servern von Wikimedia geladen, die dabei Ihre IP-Adresse erhalten.</p>
+      </>
+    )}
+    {kind === 'privacy' && lang === 'it' && (
+      <>
+        <p>
+          SeaTemp non ha account né moduli: non raccogliamo direttamente alcun dato personale. Il sito è ospitato da Cloudflare, che
+          vede i dati tecnici di ogni visita (indirizzo IP, browser, pagina richiesta) e li usa per proteggere il sito dagli attacchi.
+          Quando arrivate all'indirizzo principale del sito, la lingua del browser serve a indirizzarvi alla versione giusta; non
+          viene conservata.
+        </p>
+        <h2>Pubblicità e cookie</h2>
+        <p>
+          Il sito non mostra ancora pubblicità. L'unico cookie è quello che ricorda la lingua scelta nel menu delle lingue, per
+          riproporla alla visita successiva. Quando verranno aggiunti annunci Google AdSense, Google e i suoi partner potranno usare
+          cookie per adattarli alle vostre visite. Una finestra vi chiederà prima il consenso, che potrete revocare in qualsiasi
+          momento. Questa pagina sarà aggiornata in quel momento.
+          Per saperne di più: <a href="https://policies.google.com/technologies/ads" rel="noopener">norme pubblicitarie di Google</a>.
+        </p>
+        <h2>Mappe</h2>
+        <p>Le mappe vengono caricate dai server di OpenFreeMap, che ricevono quindi il vostro indirizzo IP quando una mappa viene mostrata.</p>
+        <h2>Foto</h2>
+        <p>Le foto delle località e delle spiagge vengono caricate dai server di Wikimedia, che ricevono quindi il vostro indirizzo IP quando una foto viene mostrata.</p>
+      </>
+    )}
+    {kind === 'privacy' && PUBLISHER.email && (
+      <>
+        <h2>Contact</h2>
+        <p>{PUBLISHER.email}</p>
+      </>
+    )}
+
+    {kind === 'credits' && (
+      <>
+        <p>
+          {{
+            fr: "Les photos des destinations viennent de Wikimedia Commons. Elles sont publiées par leurs auteurs sous licence Creative Commons, qui autorise leur réutilisation à condition de les citer. Nous les avons recadrées et redimensionnées ; les versions modifiées restent sous la même licence que l'original.",
+            en: 'The destination photos come from Wikimedia Commons. Their authors publish them under a Creative Commons licence, which allows reuse as long as they are credited. We have cropped and resized them; the modified versions stay under the same licence as the original.',
+            de: 'Die Fotos der Reiseziele stammen von Wikimedia Commons. Ihre Urheber veröffentlichen sie unter einer Creative-Commons-Lizenz, die die Weiterverwendung mit Namensnennung erlaubt. Wir haben sie zugeschnitten und verkleinert; die bearbeiteten Fassungen stehen unter derselben Lizenz wie das Original.',
+            it: "Le foto delle destinazioni vengono da Wikimedia Commons. Gli autori le pubblicano con licenza Creative Commons, che ne permette il riuso a patto di citarli. Le abbiamo ritagliate e ridimensionate; le versioni modificate restano sotto la stessa licenza dell'originale.",
+          }[lang]}
+        </p>
+        <ul class="credits-list">
+          {creditList.map((c) => (
+            <li>
+              <strong>{c.name}</strong>
+              <span>« {c.title.replace(/\.(jpe?g|png)$/i, '').replace(/_/g, ' ')} », {{ fr: 'par', en: 'by', de: 'von', it: 'di' }[lang]} {c.artist}.</span>
+              <span>
+                {{ fr: 'Licence', en: 'Licence', de: 'Lizenz', it: 'Licenza' }[lang]} {ccUrl(c.license) ? <a href={ccUrl(c.license)} rel="license noopener">{c.license}</a> : c.license}.
+                {' '}<a href={c.page} rel="noopener">Wikimedia Commons</a>. {{ fr: 'Recadrée et redimensionnée.', en: 'Cropped and resized.', de: 'Zugeschnitten und verkleinert.', it: 'Ritagliata e ridimensionata.' }[lang]}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </>
+    )}
+  </article>
+</Base>

@@ -1,0 +1,69 @@
+---
+// Years × months grid of monthly average sea temperature, with the 10-year normal as the first row.
+// Replaces long monthly tables: the season, this year and anomalies read at a glance.
+import { tempColor, tempInk } from '../lib/format';
+import { CURRENT_MONTH } from '../lib/data';
+import { T, type Lang } from '../i18n';
+
+interface Props {
+  history: { month: string; avg: number; min: number; max: number }[];
+  normals?: number[] | null;
+  period?: string;
+  lang: Lang;
+}
+const { history, normals, period, lang } = Astro.props;
+const t = T(lang);
+const MONTHS = t.months;
+const f = (v: number) => t.num(v, 1);
+const byMonth = new Map(history.map((h) => [h.month, h]));
+const years = [...new Set(history.map((h) => h.month.slice(0, 4)))].sort().reverse();
+const cell = (v: number) => `background:${tempColor(v)};color:${tempInk(v)}`;
+const get = (y: string, i: number) => byMonth.get(`${y}-${String(i + 1).padStart(2, '0')}`);
+const vYears = years.slice(0, 3);
+---
+<div class="heat">
+  <table>
+    <thead>
+      <tr><th class="row"></th>{MONTHS.map((m) => <th scope="col">{m.slice(0, 3)}</th>)}</tr>
+    </thead>
+    <tbody>
+      {normals && (
+        <tr class="normal">
+          <th class="row" scope="row" title={period ? t.ui.heat.periodTitle(period) : undefined}>{t.ui.heat.normal}</th>
+          {normals.map((v, i) => (
+            <td class:list={{ now: i === CURRENT_MONTH }} style={cell(v)} title={t.ui.heat.normalTitle(MONTHS[i], f(v), period)}>{f(v)}</td>
+          ))}
+        </tr>
+      )}
+      {years.map((y) => (
+        <tr>
+          <th class="row" scope="row">{y}</th>
+          {MONTHS.map((m, i) => {
+            const h = get(y, i);
+            if (!h) return <td class="empty"></td>;
+            const d = normals ? h.avg - normals[i] : null;
+            return (
+              <td style={cell(h.avg)} title={t.ui.heat.cellTitle(m, y, f(h.avg), f(h.min), f(h.max), d != null ? `${d >= 0 ? '+' : '−'}${f(Math.abs(d))}` : null)}>
+                {f(h.avg)}
+              </td>
+            );
+          })}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+
+<!-- Phones: same data turned sideways (months as rows) so it fits without scrolling. -->
+<table class="heat-v">
+  <thead><tr><th></th>{normals && <th scope="col">{t.ui.heat.normal}</th>}{vYears.map((y) => <th scope="col">{y}</th>)}</tr></thead>
+  <tbody>
+    {MONTHS.map((m, i) => (
+      <tr class:list={{ now: i === CURRENT_MONTH }}>
+        <th scope="row">{m}</th>
+        {normals && <td class="n" style={cell(normals[i])}>{f(normals[i])}</td>}
+        {vYears.map((y) => { const h = get(y, i); return h ? <td style={cell(h.avg)}>{f(h.avg)}</td> : <td class="empty"></td>; })}
+      </tr>
+    ))}
+  </tbody>
+</table>

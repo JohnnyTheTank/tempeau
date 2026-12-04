@@ -1,0 +1,77 @@
+name: Refresh data & deploy
+
+# Started every hour by the Cloudflare Worker in cron/ (GitHub's own schedule skipped most runs).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: scripts/requirements.txt
+
+      - run: pip install -r scripts/requirements.txt
+
+      # The page headline ("right now", this afternoon, 7-day forecast, waves) comes from this model, which moves every hour:
+      # the site is rebuilt on every run. Without it (outage, missing credentials) pages fall back on the satellite value.
+      - name: Fetch sea temperature and wave forecasts (Copernicus Marine)
+        continue-on-error: true
+        env:
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUSMARINE_SERVICE_USERNAME }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUSMARINE_SERVICE_PASSWORD }}
+        run: python scripts/fetch-model.py
+
+      # A NOAA outage (HTTP 503 or 429) must not block a code deploy: the site is then built with the data already in the repo,
+      # and the "Check the build has water temperatures" step below stops the deploy if that data has gone stale.
+      - name: Refresh satellite sea temperatures (NOAA Coral Reef Watch)
+        continue-on-error: true
+        run: npx tsx scripts/fetch-sst.ts
+
+      # NOAA publishes once a day: most runs have nothing new to commit.
+      - name: Commit refreshed data
+        run: |
+          if ! git diff --quiet data/sst.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/sst.json
+            git commit -m "data: refresh sea temperatures [skip ci]"
+            git push
+          fi
+
+      - name: Build site
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: npm run build
+
+      # Never deploy a site without data: if this fails, the last good build stays online.
+      - name: Check the build has water temperatures
+        run: npx tsx scripts/check-dist.ts
+
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler@4 pages deploy dist --project-name=tempeau --branch=main --commit-dirty=true

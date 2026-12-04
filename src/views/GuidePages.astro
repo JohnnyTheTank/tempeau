@@ -1,0 +1,41 @@
+---
+import Base from '../layouts/Base.astro';
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import AdSlot from '../components/AdSlot.astro';
+import { getCollection, render, type CollectionEntry } from 'astro:content';
+import { breadcrumbLd } from '../lib/seo';
+import { homeUrl, sectionUrl } from '../lib/data';
+import { guideHref } from '../lib/routes';
+import { T, LANG_META, type Lang } from '../i18n';
+
+interface Props { lang: Lang; guide?: CollectionEntry<'guides'>; alts: Partial<Record<Lang, string>> }
+const { lang, guide, alts } = Astro.props;
+const t = T(lang);
+const crumbs = [{ name: t.ui.home, url: homeUrl(lang) }, { name: t.ui.guides, url: sectionUrl(lang, 'guides') }];
+const list = guide ? [] : (await getCollection('guides')).filter((g) => g.id.startsWith(`${lang}/`)).sort((a, b) => a.data.title.localeCompare(b.data.title, lang));
+const Content = guide ? (await render(guide)).Content : null;
+if (guide) crumbs.push({ name: guide.data.title, url: guideHref(guide) });
+const article = guide && {
+  '@context': 'https://schema.org', '@type': 'Article', headline: guide.data.title, description: guide.data.description,
+  dateModified: guide.data.updated.toISOString(), inLanguage: LANG_META[lang].intl, publisher: { '@type': 'Organization', name: 'SeaTemp' },
+};
+---
+{guide && Content ? (
+  <Base lang={lang} alts={alts} title={`${guide.data.title} | SeaTemp`} description={guide.data.description} jsonLd={[breadcrumbLd(crumbs, Astro.site!), article!]}>
+    <Breadcrumbs items={crumbs} lang={lang} />
+    <article class="prose">
+      <h1>{guide.data.title}</h1>
+      <p class="muted">{t.ui.updatedOn(t.longDate(guide.data.updated))}</p>
+      <Content />
+    </article>
+    <AdSlot id="guide-bottom" lang={lang} />
+  </Base>
+) : (
+  <Base lang={lang} alts={alts} title={t.guides.title} description={t.guides.description} jsonLd={[breadcrumbLd(crumbs, Astro.site!)]}>
+    <Breadcrumbs items={crumbs} lang={lang} />
+    <h1>{t.guides.h1}</h1>
+    <ul class="spot-list" style="grid-template-columns:1fr">
+      {list.map((g) => <li><a href={guideHref(g)}><span><strong>{g.data.title}</strong><br /><small class="muted">{g.data.description}</small></span></a></li>)}
+    </ul>
+  </Base>
+)}

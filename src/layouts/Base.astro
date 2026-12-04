@@ -1,0 +1,129 @@
+---
+import '../styles/fonts.css';
+// Same hashed file as the @font-face rule: preloading it lets titles paint in Inter at once (they are the LCP on text pages).
+import interLatin from '@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2?url';
+import interLatinExt from '@fontsource-variable/inter/files/inter-latin-ext-opsz-normal.woff2?url';
+import '../styles/global.css';
+import SiteHeader from '../components/SiteHeader.astro';
+import { navData, photoSrc, type Photo, monthUrl, sectionUrl, CURRENT_MONTH } from '../lib/data';
+import { T, LANGS, LANG_META, type Lang } from '../i18n';
+import { ADS } from '../site';
+
+interface Props {
+  lang: Lang;
+  title: string;
+  description: string;
+  /** The same page in each language (hreflang links and the language switcher). */
+  alts?: Partial<Record<Lang, string>>;
+  jsonLd?: object[];
+  noindex?: boolean;
+  image?: Photo | null; // share image (og:image), a Wikimedia Commons photo of the place
+  home?: boolean; // the home pages also point to "/" as x-default
+}
+const { lang, title, description, alts = {}, jsonLd = [], noindex = false, image = null, home = false } = Astro.props;
+const t = T(lang);
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const nav = navData(lang);
+const meta = LANG_META[lang];
+const altLangs = LANGS.filter((l) => alts[l]);
+---
+<!doctype html>
+<html lang={meta.html}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {ADS.client && <meta name="google-adsense-account" content={ADS.client} />}
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {!noindex && altLangs.map((l) => <link rel="alternate" hreflang={LANG_META[l].html} href={new URL(alts[l]!, Astro.site).href} />)}
+    {/* x-default: visitors whose language we don't have (Spanish, Dutch, Greek…) get the language picker on the home page, English elsewhere. */}
+    {!noindex && (home || alts.en) && <link rel="alternate" hreflang="x-default" href={new URL(home ? '/' : alts.en!, Astro.site).href} />}
+    {noindex && <meta name="robots" content="noindex,follow" />}
+    <link rel="preload" href={interLatin} as="font" type="font/woff2" crossorigin />
+    <link rel="preconnect" href="https://thumb.wikimedia.org" crossorigin />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content={meta.og} />
+    {altLangs.filter((l) => l !== lang).map((l) => <meta property="og:locale:alternate" content={LANG_META[l].og} />)}
+    <meta property="og:site_name" content="SeaTemp" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    {image && <meta property="og:image" content={photoSrc(image, 960)} />}
+    <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
+    <meta name="theme-color" content="#f5f1e8" />
+    {jsonLd.map((d) => <script type="application/ld+json" set:html={JSON.stringify(d)} />)}
+    <slot name="head" />
+  </head>
+  <body>
+    <SiteHeader lang={lang} alts={alts} />
+    <slot name="hero" />
+    <main class="wrap">
+      <slot />
+    </main>
+    <footer class="site-footer" id="pied">
+      <div class="wrap">
+        <p class="disclaimer">{t.ui.footer.disclaimer}</p>
+        <nav class="footer-nav" aria-label={t.ui.footer.nav}>
+          <div>
+            <p class="footer-title">{t.ui.footer.seas}</p>
+            <ul>{nav.seas.map((x) => <li><a href={x.url}>{x.name}</a></li>)}</ul>
+          </div>
+          <div class="footer-countries">
+            <p class="footer-title">{t.ui.footer.countries}</p>
+            <ul>{nav.countries.map((c) => <li><a href={c.url}>{c.name}</a></li>)}</ul>
+          </div>
+          <div>
+            <p class="footer-title">{t.ui.footer.months}</p>
+            <ul>{t.months.map((m, i) => <li><a href={monthUrl(i, lang)} aria-current={i === CURRENT_MONTH ? 'true' : undefined}>{t.ui.footer.swimIn(m)}</a></li>)}</ul>
+          </div>
+          <div>
+            <p class="footer-title">{t.ui.footer.site}</p>
+            <ul>
+              <li><a href={sectionUrl(lang, 'guides')}>{t.ui.guidesLink}</a></li>
+              <li><a href={sectionUrl(lang, 'legal')}>{t.ui.footer.legal}</a></li>
+              <li><a href={sectionUrl(lang, 'privacy')}>{t.ui.footer.privacy}</a></li>
+              <li><a href={sectionUrl(lang, 'credits')}>{t.ui.footer.credits}</a></li>
+            </ul>
+          </div>
+        </nav>
+        <p class="credits">
+          {t.ui.footer.data} <a href="https://www.geonames.org/" rel="noopener">GeoNames</a> (CC BY 4.0).{' '}
+          {t.ui.footer.maps} <a href="https://openfreemap.org/" rel="noopener">OpenFreeMap</a>,
+          © <a href="https://www.openstreetmap.org/copyright" rel="noopener">{t.ui.footer.osm}</a>.
+        </p>
+      </div>
+    </footer>
+    {ADS.client && (
+      <script is:inline define:vars={{ client: ADS.client }}>
+        // Load the ad network after the page, and only fill placements that are visible at this screen size.
+        addEventListener('load', () => {
+          const s = document.createElement('script');
+          s.async = true;
+          s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`;
+          s.crossOrigin = 'anonymous';
+          document.head.append(s);
+          for (const ins of document.querySelectorAll('ins.adsbygoogle')) {
+            if (ins.offsetParent !== null) (window.adsbygoogle = window.adsbygoogle || []).push({});
+          }
+        });
+      </script>
+    )}
+    <script is:inline define:vars={{ ext: interLatinExt }}>
+      // Latin Extended part of Inter, registered once the page is shown (first gesture, or 3 s after load): the browser
+      // then downloads it only if the page uses those letters, which sit in lists far below the title.
+      let done = false;
+      const add = () => {
+        if (done || !window.FontFace) return;
+        done = true;
+        document.fonts.add(new FontFace('Inter Variable', `url(${ext}) format("woff2-variations")`, {
+          weight: '100 900', style: 'normal', display: 'swap',
+          unicodeRange: 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF',
+        }));
+      };
+      ['scroll', 'pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, add, { once: true, passive: true }));
+      addEventListener('load', () => setTimeout(add, 3000));
+    </script>
+  </body>
+</html>

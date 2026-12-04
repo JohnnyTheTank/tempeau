@@ -1,0 +1,8 @@
+---
+// A temperature value with a small colour swatch (the scale colour), e.g. "■ 24,3°" (or "24.3°" in English).
+import { tempColor } from '../lib/format';
+import { T, type Lang } from '../i18n';
+interface Props { t: number | null | undefined; decimals?: boolean; lang: Lang }
+const { t, decimals = false, lang } = Astro.props;
+---
+<span class="t" style={`--c:${tempColor(t)}`}>{t == null ? '—' : decimals ? `${T(lang).num(t, 1)}°` : `${Math.round(t)}°`}</span>

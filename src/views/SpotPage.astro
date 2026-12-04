@@ -1,0 +1,210 @@
+---
+import Base from '../layouts/Base.astro';
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import Map from '../components/Map.astro';
+import AdSlot from '../components/AdSlot.astro';
+import Faq from '../components/Faq.astro';
+import TempPill from '../components/TempPill.astro';
+import LiveBadge from '../components/LiveBadge.astro';
+import Gauge from '../components/Gauge.astro';
+import HeatCalendar from '../components/HeatCalendar.astro';
+import AffiliateStay from '../components/AffiliateStay.astro';
+import PhotoCredit from '../components/PhotoCredit.astro';
+import {
+  climateOf, nearby, seaName, seaForms, latestSst, satelliteSst, afternoon, forecastDays, waterNow, normalNow, normalOn, trend7, recentDaily, monthlyHistory,
+  spotUrl, regionUrl, countryUrl, seaUrl, homeUrl, mapPoints, photoNear, photoSrc, CURRENT_MONTH, deptOf, deptUrl, seaMonthUrl, type Spot,
+} from '../lib/data';
+import { tempColor } from '../lib/format';
+import { seaChart } from '../lib/svgChart';
+import { breadcrumbLd, faqLd, placeLd } from '../lib/seo';
+import { T, proseOf, type Lang } from '../i18n';
+
+interface Props { spot: Spot; alts: Partial<Record<Lang, string>> }
+const { spot, alts } = Astro.props;
+const lang = spot.lang;
+const t = T(lang);
+const prose = proseOf(lang);
+const at = t.atPlace(spot.name);
+const water = waterNow(spot);
+const obs = latestSst(spot);
+const cl = climateOf(spot);
+const normal = normalNow(spot);
+const t7 = trend7(spot);
+const sat = satelliteSst(spot);
+const pm = afternoon(spot);
+const days = forecastDays(spot, 7);
+const compass = (deg: number) => t.spot.compass[Math.round(deg / 45) % 8];
+// Under 0.3 m the sea is flat for a swimmer: say so instead of giving a height.
+const wavesText = (w: { height: number; from: number }) => (w.height < 0.3 ? t.spot.calm : t.spot.waves(t.num(w.height, 1), compass(w.from)));
+const history = monthlyHistory(spot, 26);
+const lastYear = history.find((h) => Number(h.month.slice(5)) - 1 === CURRENT_MONTH);
+const faq = prose.spotFaq(spot);
+const signed = (v: number) => `${v >= 0 ? '+' : '−'}${t.num(Math.abs(v), 1)}°`;
+const sea = seaForms(spot.sea, lang);
+
+const pic = photoNear(spot);
+const dept = deptOf(spot);
+const around = prose.aroundText(spot);
+
+const crumbs = [
+  { name: t.ui.home, url: homeUrl(lang) },
+  { name: spot.country, url: countryUrl(spot) },
+  { name: spot.region, url: regionUrl(spot) },
+  ...(dept ? [{ name: dept.name, url: deptUrl(dept) }] : []),
+  { name: spot.name, url: spotUrl(spot) },
+];
+
+const chart = seaChart({
+  daily: recentDaily(spot, 60),
+  normal: (d) => normalOn(spot, d),
+  color: tempColor,
+  title: t.ui.chart.title(at),
+  months: t.months,
+  dec: (v) => t.num(v, 1),
+  short: t.ui.chart.shortMonth,
+  normalWord: t.ui.chart.normalWord,
+});
+const near = nearby(spot, 10);
+const title = t.spot.title(at, water != null ? t.num(water) : null);
+const description = prose.spotDescription(spot);
+---
+<Base lang={lang} alts={alts} title={title} description={description} jsonLd={[breadcrumbLd(crumbs, Astro.site!), placeLd({ ...spot, url: spotUrl(spot) }, Astro.site!), faqLd(faq)]} image={pic?.photo}>
+  <header class="spot-hero">
+    <Breadcrumbs items={crumbs} lang={lang} />
+    <div class:list={['photo-banner', { 'no-photo': !pic }]}>
+      {pic && <img src={photoSrc(pic.photo, 960)} srcset={`${photoSrc(pic.photo, 500)} 500w, ${photoSrc(pic.photo, 960)} 960w`} sizes="(min-width: 1240px) 1200px, 100vw" alt={pic.from ? t.ui.photo.viewNear(spot.name) : t.ui.photo.viewOf(spot.name)} width={pic.photo.w} height={pic.photo.h} fetchpriority="high" crossorigin="anonymous" />}
+      <div class="photo-banner-text">
+        <h1>{t.spot.h1(at)}</h1>
+      </div>
+      {pic && <PhotoCredit photo={pic.photo} from={pic.from} km={pic.km} lang={lang} />}
+    </div>
+    <div class="spot-reading">
+      <LiveBadge lang={lang} />
+      {obs?.model && <p class="reading-label">{t.spot.now}</p>}
+      <div class="reading" aria-label={water != null ? t.spot.degrees(t.num(water)) : undefined}>{water != null ? t.num(water) : '–'}<sup>°C</sup></div>
+      <p class="reading-caption">
+        {obs?.model ? seaName(spot.sea, lang) : <>{obs ? t.spot.measured(t.formatDay(obs.date)) : t.spot.noReading} · {seaName(spot.sea, lang)}</>}
+      </p>
+      {pm && (
+        <p class="afternoon">
+          <strong>{t.spot.afternoon(pm.tomorrow)}</strong>
+          {pm.water != null && <span><TempPill t={pm.water} decimals lang={lang} /></span>}
+          {pm.waves && <span>{wavesText(pm.waves)}</span>}
+        </p>
+      )}
+      <Gauge value={water} normal={normal} lang={lang} />
+    </div>
+    <div>
+      <p class="verdict">{prose.spotVerdict(spot)}</p>
+      <dl class="facts">
+        <div><dt>{t.spot.normal}</dt><dd>{normal != null ? `${t.num(normal, 1)}°C` : '–'}</dd></div>
+        <div><dt>{t.spot.yearAgo}</dt><dd>{lastYear ? `${t.num(lastYear.avg, 1)}°C` : '–'}</dd></div>
+        <div><dt>{t.spot.week}</dt><dd>{t7 != null ? <span class:list={['anomaly', t7 >= 0 ? 'warm' : 'cold']}>{signed(t7)}</span> : '–'}</dd></div>
+        <div><dt>{t.spot.wetsuit}</dt><dd>{t.wetsuit(water)}</dd></div>
+        {obs?.model && sat && <div><dt>{t.spot.satellite}</dt><dd>{t.num(sat.value, 1)}°C <small>{t.formatDay(sat.date).replace(/^S+ /, '')}</small></dd></div>}
+      </dl>
+    </div>
+  </header>
+
+  <section class="section spot-map">
+    <div>
+      <div class="section-head">
+        <h2>{t.spot.mapTitle(spot.name)}</h2>
+      </div>
+      <Map points={mapPoints([spot, ...nearby(spot, 20)])} highlight={spotUrl(spot)} label={t.spot.mapLabel(spot.name)} lang={lang} />
+    </div>
+    <div>
+      <h3>{t.spot.nearby}</h3>
+      <ol class="rank">
+        {near.map((n) => <li class="plain"><span><a href={spotUrl(n)}>{n.name}</a><small>{n.km} km</small></span><TempPill t={waterNow(n)} decimals lang={lang} /></li>)}
+      </ol>
+    </div>
+  </section>
+
+  <div class="with-rail">
+    <div class="main-col">
+      <AdSlot id="spot-top" size="rect" on="mobile" lang={lang} />
+
+      {days.length > 0 && (
+        <section class="section first">
+          <div class="section-head">
+            <h2>{t.spot.next7}</h2>
+          </div>
+          <table class="data forecast">
+            <thead><tr><th>{t.spot.day}</th><th class="num">{t.spot.water}</th><th class="num">{t.spot.wavesCol}</th></tr></thead>
+            <tbody>
+              {days.map((d, i) => (
+                <tr>
+                  <td>{i === 0 ? t.spot.today : t.spot.shortDay(d.day)}</td>
+                  <td class="num"><TempPill t={d.water} decimals lang={lang} /></td>
+                  <td class="num">{d.waves ? <>{t.num(d.waves.height, 1)}&nbsp;m <span class="wave-dir" title={compass(d.waves.from)}><span style={`transform: rotate(${d.waves.from + 180}deg)`} aria-hidden="true">↑</span> {compass(d.waves.from)}</span></> : '–'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p class="muted forecast-note">{t.spot.forecastNote}</p>
+        </section>
+      )}
+
+      {chart && (
+        <section class:list={['section', { first: days.length === 0 }]}>
+          <div class="section-head">
+            <h2>{t.spot.last60}</h2>
+          </div>
+          <Fragment set:html={chart} />
+          <div class="legend"><span><i></i>{t.ui.chart.measured}</span><span><i class="dash"></i>{t.ui.chart.normal(cl?.period ?? '')}</span></div>
+        </section>
+      )}
+
+      <section class="section">
+        <div class="prose">
+          {prose.spotIntro(spot).map((p) => <p>{p}</p>)}
+        </div>
+      </section>
+
+      <AdSlot id="spot-mid" size="rect" on="mobile" lang={lang} />
+
+      {history.length > 0 && (
+        <section class="section">
+          <div class="section-head">
+            <h2>{t.spot.seasons}</h2>
+          </div>
+          <HeatCalendar history={history} normals={cl?.months} period={cl?.period} lang={lang} />
+        </section>
+      )}
+
+      <AffiliateStay place={spot.name} at={at} lang={lang} />
+
+      {around.length > 0 && (
+        <section class="section">
+          <div class="section-head">
+            <h2>{t.spot.around}</h2>
+          </div>
+          <div class="prose around">{around.map((p) => <p>{p}</p>)}</div>
+        </section>
+      )}
+
+      <section class="section cols">
+        <div>
+          <h2>{t.ui.faq}</h2>
+          <Faq items={faq} />
+        </div>
+        <div>
+          <h3>{t.spot.seeAlso}</h3>
+          <ol class="rank">
+            {dept && <li class="plain"><a href={deptUrl(dept)}>{t.waterIn(t.inDept(dept.name))}</a><span></span></li>}
+            <li class="plain"><a href={regionUrl(spot)}>{t.waterIn(t.inRegion(spot.region, spot.countryKey))}</a><span></span></li>
+            <li class="plain"><a href={countryUrl(spot)}>{t.waterIn(t.inPlace(spot.country))}</a><span></span></li>
+            <li class="plain"><a href={seaUrl(spot.sea, lang)}>{t.seaTitle(sea)}</a><span></span></li>
+            <li class="plain"><a href={seaMonthUrl(spot.sea, CURRENT_MONTH, lang)}>{t.spot.seaMonth(sea.short, t.months[CURRENT_MONTH])}</a><span></span></li>
+          </ol>
+        </div>
+      </section>
+
+      <AdSlot id="spot-bottom" size="leader" lang={lang} />
+    </div>
+    <div class="rail only-desktop">
+      <AdSlot id="spot-rail" size="rail" on="desktop" lang={lang} />
+    </div>
+  </div>
+</Base>

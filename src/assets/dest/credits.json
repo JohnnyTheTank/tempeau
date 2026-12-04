@@ -1,0 +1,86 @@
+{
+ "mediterranee": {
+  "title": "En-Vau calanque 10.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:En-Vau_calanque_10.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "kallerna",
+  "name": "Méditerranée"
+ },
+ "atlantique": {
+  "title": "Grande plage de Biarritz en 2025.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Grande_plage_de_Biarritz_en_2025.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "Christian David",
+  "name": "Atlantique"
+ },
+ "manche": {
+  "title": "Aiguille et Porte d´Aval.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Aiguille_et_Porte_d%C2%B4Aval.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "Jörg Braukmann",
+  "name": "Manche"
+ },
+ "corse": {
+  "title": "Bonifacio Cal1.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Bonifacio_Cal1.jpg",
+  "license": "CC BY 3.0",
+  "artist": "Jean-Pol GRANDMONT",
+  "name": "Corse"
+ },
+ "cote-azur": {
+  "title": "Villa Ephrussi de Rothschild BW 2011-06-10 11-50-40.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Villa_Ephrussi_de_Rothschild_BW_2011-06-10_11-50-40.JPG",
+  "license": "CC BY-SA 3.0",
+  "artist": "Berthold Werner",
+  "name": "Côte d'Azur"
+ },
+ "bretagne": {
+  "title": "Phare de Ploumanac'h 04.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Phare_de_Ploumanac%27h_04.jpg",
+  "license": "CC BY 4.0",
+  "artist": "Stephan Sprinz",
+  "name": "Bretagne"
+ },
+ "espagne": {
+  "title": "Lloret de Mar - Panorama of main beach.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Lloret_de_Mar_-_Panorama_of_main_beach.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "Victor Gleim",
+  "name": "Espagne"
+ },
+ "italie": {
+  "title": "Positano (Italy) 03.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Positano_(Italy)_03.jpg",
+  "license": "CC BY 4.0",
+  "artist": "Bernard Gagnon",
+  "name": "Italie"
+ },
+ "grece": {
+  "title": "Navagio beach Zakynthos 3.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Navagio_beach_Zakynthos_3.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "kallerna",
+  "name": "Grèce"
+ },
+ "portugal": {
+  "title": "Praia da Marinha-Algarve-Portugal.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Praia_da_Marinha-Algarve-Portugal.jpg",
+  "license": "CC BY-SA 3.0",
+  "artist": "Tobi 87",
+  "name": "Portugal"
+ },
+ "croatie": {
+  "title": "Casco viejo de Dubrovnik, Croacia, 2014-04-14, DD 07.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Casco_viejo_de_Dubrovnik,_Croacia,_2014-04-14,_DD_07.JPG",
+  "license": "CC BY-SA 3.0",
+  "artist": "Diego Delso",
+  "name": "Croatie"
+ },
+ "canaries": {
+  "title": "At Tenerife 2023 503 - Playa Honda, Los Cristianos.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:At_Tenerife_2023_503_-_Playa_Honda,_Los_Cristianos.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "Mike Peel (www.mikepeel.net)",
+  "name": "Canaries"
+ }
+}

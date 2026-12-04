@@ -1,0 +1,33 @@
+---
+// Twelve month tiles (average normal of the month, coloured), each linking to its month page.
+// The current month, or the month being shown, is outlined.
+import { tempColor, tempInk } from '../lib/format';
+import { CURRENT_MONTH } from '../lib/data';
+import { T, type Lang } from '../i18n';
+interface Props {
+  values: (number | null)[];
+  url: (i: number) => string | null;
+  ranges?: ({ min: number; max: number } | null)[];
+  active?: number;
+  lang: Lang;
+}
+const { values, url, ranges, active = CURRENT_MONTH, lang } = Astro.props;
+const t = T(lang);
+---
+<ol class="month-grid">
+  {t.months.map((m, i) => {
+    const v = values[i], href = url(i);
+    const body = (
+      <>
+        <span class="mg-name">{m}</span>
+        <strong>{v != null ? `${t.num(v, 1)}°` : '—'}</strong>
+        {ranges?.[i] && <small>{t.range(`${t.num(ranges[i]!.min, 0)}°`, `${t.num(ranges[i]!.max, 0)}°`)}</small>}
+      </>
+    );
+    return (
+      <li class:list={{ active: i === active }} style={v != null ? `--c:${tempColor(v)};--ci:${tempInk(v)}` : undefined}>
+        {href ? <a href={href} aria-current={i === Astro.props.active ? 'page' : undefined}>{body}</a> : <span>{body}</span>}
+      </li>
+    );
+  })}
+</ol>

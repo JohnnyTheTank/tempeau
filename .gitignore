@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.astro/
+.env
+data/raw/
+data/model.json
+.claude/

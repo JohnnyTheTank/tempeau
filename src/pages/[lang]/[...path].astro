@@ -1,0 +1,35 @@
+---
+// Every page under /<lang>/ except the home page, dispatched to its view. The list and the URLs come from src/lib/routes.ts.
+import { allPages, alternates, type Page } from '../../lib/routes';
+import SpotPage from '../../views/SpotPage.astro';
+import RegionPage from '../../views/RegionPage.astro';
+import DeptPage from '../../views/DeptPage.astro';
+import CountryPage from '../../views/CountryPage.astro';
+import SeaPage from '../../views/SeaPage.astro';
+import MonthPages from '../../views/MonthPages.astro';
+import IndexPages from '../../views/IndexPages.astro';
+import GuidePages from '../../views/GuidePages.astro';
+import StaticPages from '../../views/StaticPages.astro';
+
+export async function getStaticPaths() {
+  return (await allPages()).map((page) => ({
+    params: { lang: page.lang, path: page.url.slice(page.lang.length + 2, -1) },
+    props: { page },
+  }));
+}
+const { page } = Astro.props as { page: Page };
+const { lang, route: r } = page;
+const alts = await alternates(page.key);
+---
+{r.view === 'spot' && <SpotPage spot={r.spot} alts={alts} />}
+{r.view === 'region' && <RegionPage region={r.region} alts={alts} />}
+{r.view === 'dept' && <DeptPage dept={r.dept} alts={alts} />}
+{r.view === 'country' && <CountryPage country={r.country} alts={alts} />}
+{r.view === 'countryMonth' && <MonthPages kind="country" lang={lang} country={r.country} month={r.month} alts={alts} />}
+{r.view === 'sea' && <SeaPage sea={r.sea} alts={alts} />}
+{r.view === 'seaMonth' && <MonthPages kind="sea" lang={lang} sea={r.sea} month={r.month} alts={alts} />}
+{r.view === 'month' && <MonthPages kind="europe" lang={lang} month={r.month} alts={alts} />}
+{(r.view === 'seas' || r.view === 'countries' || r.view === 'months') && <IndexPages lang={lang} kind={r.view} alts={alts} />}
+{r.view === 'guides' && <GuidePages lang={lang} alts={alts} />}
+{r.view === 'guide' && <GuidePages lang={lang} guide={r.guide} alts={alts} />}
+{(r.view === 'legal' || r.view === 'privacy' || r.view === 'credits') && <StaticPages lang={lang} kind={r.view} alts={alts} />}

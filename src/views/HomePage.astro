@@ -1,0 +1,202 @@
+---
+import Base from '../layouts/Base.astro';
+import MapView from '../components/Map.astro';
+import Gauge from '../components/Gauge.astro';
+import LiveBadge from '../components/LiveBadge.astro';
+import AdSlot from '../components/AdSlot.astro';
+import TempPill from '../components/TempPill.astro';
+import Destinations from '../components/Destinations.astro';
+import { getCollection } from 'astro:content';
+import { spotsOf, countries, seas, byWaterTemp, spotUrl, countryUrl, seaUrl, sectionUrl, average, averageNormal, groupPhoto, knownSpots, seaForms } from '../lib/data';
+import { guideHref } from '../lib/routes';
+import { PARENT_SEA } from '../lib/geo';
+import { T, LANG_META, type Lang } from '../i18n';
+
+interface Props { lang: Lang; alts: Partial<Record<Lang, string>> }
+const { lang, alts } = Astro.props;
+const t = T(lang);
+const spots = spotsOf(lang);
+const ranked = byWaterTemp(spots).filter((s) => s.water != null);
+
+// Keep at most `max` entries per key — avoids five towns from the same island in a top list.
+function onePer<T>(list: T[], key: (x: T) => string, max = 1): T[] {
+  const seen = new Map<string, number>();
+  return list.filter((x) => {
+    const k = key(x), n = seen.get(k) ?? 0;
+    seen.set(k, n + 1);
+    return n < max;
+  });
+}
+// Second ranking: the country readers of this language know best (France for French readers, Germany for German ones).
+const HOME_COUNTRY: Record<Lang, string> = { fr: 'france', en: 'espagne', de: 'allemagne', it: 'italie' };
+const homeCountry = countries(lang).find((c) => c.key === HOME_COUNTRY[lang])!;
+const known = knownSpots(spots);
+const warmestByCountry = onePer(ranked.filter((s) => known.has(s.id)), (s) => s.countryKey).slice(0, 8);
+const local = onePer(ranked.filter((s) => s.countryKey === homeCountry.key), (s) => s.regionKey, 2).slice(0, 8);
+const seaAvg = seas(lang).map((x) => ({ ...x, avg: average(x.spots), normal: averageNormal(x.spots) })).sort((a, b) => (b.avg ?? 0) - (a.avg ?? 0));
+const countryAvg = countries(lang).map((c) => ({ ...c, avg: average(c.spots) })).sort((a, b) => (b.avg ?? 0) - (a.avg ?? 0));
+// Europe average against the average of the seasonal normals of the same places.
+const avgNow = average(spots), avgNormal = averageNormal(spots);
+const gap = avgNow != null && avgNormal != null ? avgNow - avgNormal : null;
+const guides = (await getCollection('guides')).filter((g) => g.id.startsWith(`${lang}/`)).slice(0, 3);
+const med = seaForms('mediterranee', lang).short;
+
+const org = { '@type': 'Organization', name: 'SeaTemp', url: new URL('/', Astro.site).href, logo: new URL('/favicon.svg', Astro.site).href, areaServed: 'Europe' };
+const jsonLd = [{ '@context': 'https://schema.org', '@type': 'WebSite', name: 'SeaTemp', alternateName: 'seatemp.eu', url: new URL(`/${lang}/`, Astro.site).href, inLanguage: LANG_META[lang].intl, publisher: org }];
+const photo = groupPhoto(spots);
+---
+<Base lang={lang} alts={alts} home image={photo} title={t.home.title} description={t.home.description(spots.length)} jsonLd={jsonLd}>
+  <section class="home-hero">
+    <h1>{t.home.h1}</h1>
+    <p class="home-sub">{t.home.sub(Math.floor(spots.length / 100) * 100)}</p>
+    <div class="home-gauge">
+      <LiveBadge lang={lang} />
+      <p class="home-label">{t.home.europe}</p>
+      <div class="home-fig">{t.num(average(spots), 1)}°</div>
+      <div class="home-scale">
+        <Gauge value={average(spots)} normal={averageNormal(spots)} lang={lang} />
+        {gap != null && <p>{t.home.vsNormal(Math.abs(gap) < 0.3 ? null : t.num(Math.abs(gap), 1), gap < 0)}</p>}
+      </div>
+    </div>
+  </section>
+
+  <section class="section home-map">
+    <MapView src={`/${lang}/points.json`} bounds={[[-10, 35], [30, 61]]} label={t.home.mapLabel} lang={lang} />
+  </section>
+
+  <section class="cols">
+    <div>
+      <h2>{t.home.warmestEurope}</h2>
+      <ol class="rank">
+        {warmestByCountry.map((s) => <li><span><a href={spotUrl(s)}>{s.name}</a><small>{s.country}</small></span><TempPill t={s.water} decimals lang={lang} /></li>)}
+      </ol>
+    </div>
+    <div>
+      <h2>{t.home.warmestHome(homeCountry.name)}</h2>
+      <ol class="rank">
+        {local.map((s) => <li><span><a href={spotUrl(s)}>{s.name}</a><small>{s.region}</small></span><TempPill t={s.water} decimals lang={lang} /></li>)}
+      </ol>
+    </div>
+  </section>
+
+  <AdSlot id="home-top" size="leader" lang={lang} />
+
+  <Destinations lang={lang} />
+
+  <section class="section">
+    <div class="section-head">
+      <h2>{t.home.bySea}</h2>
+    </div>
+    <table class="data">
+      <thead><tr><th>{t.ui.table.sea}</th><th class="num">{t.ui.table.today}</th><th class="num">{t.ui.table.normal}</th></tr></thead>
+      <tbody>
+        {seaAvg.map((x) => (
+          <tr>
+            <td><a href={seaUrl(x.sea, lang)}>{seaForms(x.sea, lang).short}</a>{PARENT_SEA[x.sea] && <small class="muted hide-sm"> {med}</small>}</td>
+            <td class="num"><TempPill t={x.avg} decimals lang={lang} /></td>
+            <td class="num">{t.num(x.normal, 1)}°</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </section>
+
+  <AdSlot id="home-mid" size="leader" lang={lang} />
+
+  <section class="section" id="pays">
+    <div class="section-head">
+      <h2>{t.home.byCountry}</h2>
+    </div>
+    <ul class="spot-list">
+      {countryAvg.map((c) => <li><a href={countryUrl(c)}><span>{c.name} <small class="muted">{t.places(c.spots.length)}</small></span><TempPill t={c.avg} decimals lang={lang} /></a></li>)}
+    </ul>
+  </section>
+
+  <section class="section">
+    <div class="section-head row">
+      <h2>{t.home.guides}</h2>
+      <a href={sectionUrl(lang, 'guides')}>{t.ui.readMore}</a>
+    </div>
+    <ul class="guide-list">
+      {guides.map((g) => <li><a href={guideHref(g)}><strong>{g.data.title}</strong><span>{g.data.description}</span></a></li>)}
+    </ul>
+  </section>
+
+  <section class="section cols">
+    <div>
+      <h2>{t.home.howTo}</h2>
+    </div>
+    <div class="prose">
+      {lang === 'fr' && (
+        <>
+          <p>
+            Chaque chiffre est la température de surface de la mer au large immédiat de la ville, heure par heure, d'après le modèle
+            océanique européen Copernicus Marine. Le site se met à jour toutes les heures.
+          </p>
+          <p>
+            Pour se faire une idée : sous 17°, la plupart des gens trouvent l'eau froide et ne restent pas longtemps. Entre 20 et 24°,
+            on se baigne sans y penser. Au-delà de 25°, l'eau ne rafraîchit plus vraiment. Dans une crique peu profonde, en fin de
+            journée ensoleillée, on gagne souvent un ou deux degrés par rapport au chiffre affiché ; après un coup de mistral ou de
+            tramontane, c'est l'inverse.
+          </p>
+          <p>
+            La normale de saison est la moyenne des dix dernières années (2016-2025) à la même date. Elle dit si l'eau est en avance
+            ou en retard, ce qu'un chiffre seul ne dit pas : 19° à Nice mi-juin, c'est froid ; à Saint-Malo, c'est une bonne nouvelle.
+          </p>
+        </>
+      )}
+      {lang === 'en' && (
+        <>
+          <p>
+            Each figure is the sea surface temperature just off the town, hour by hour, from the European Copernicus Marine ocean
+            model. The site updates every hour.
+          </p>
+          <p>
+            As a rough guide: below 17°, most people find the water cold and don't stay in long. Between 20 and 24°, you swim without
+            thinking about it. Above 25°, the water no longer really cools you down. In a shallow cove at the end of a sunny day you
+            often gain a degree or two on the figure shown; after a few days of strong offshore wind, it's the other way round.
+          </p>
+          <p>
+            The seasonal normal is the average of the last ten years (2016-2025) on the same date. It tells you whether the water is
+            ahead or behind, which a single figure can't: 19° in Nice in mid-June is cold; in Cornwall it's good news.
+          </p>
+        </>
+      )}
+      {lang === 'de' && (
+        <>
+          <p>
+            Jede Zahl ist die Oberflächentemperatur des Meeres direkt vor dem Ort, Stunde für Stunde, nach dem europäischen
+            Ozeanmodell Copernicus Marine. Die Seite aktualisiert sich jede Stunde.
+          </p>
+          <p>
+            Zur Orientierung: Unter 17° finden die meisten das Wasser kalt und bleiben nicht lange drin. Zwischen 20 und 24° badet man,
+            ohne darüber nachzudenken. Über 25° erfrischt das Wasser kaum noch. In einer flachen Bucht am Ende eines sonnigen Tages ist
+            es oft ein oder zwei Grad wärmer als angezeigt; nach ein paar Tagen mit kräftigem ablandigem Wind ist es umgekehrt.
+          </p>
+          <p>
+            Der Normalwert ist das Mittel der letzten zehn Jahre (2016-2025) am selben Datum. Er zeigt, ob das Wasser der Jahreszeit
+            voraus ist oder hinterherhinkt, was eine einzelne Zahl nicht kann: 19° in Nizza Mitte Juni sind kalt, an der Ostsee eine
+            gute Nachricht.
+          </p>
+        </>
+      )}
+      {lang === 'it' && (
+        <>
+          <p>
+            Ogni numero è la temperatura superficiale del mare appena al largo della località, ora per ora, secondo il modello
+            oceanico europeo Copernicus Marine. Il sito si aggiorna ogni ora.
+          </p>
+          <p>
+            Per farsi un'idea: sotto i 17° quasi tutti trovano l'acqua fredda e non restano a lungo. Tra 20 e 24° si fa il bagno senza
+            pensarci. Oltre i 25° l'acqua non rinfresca più davvero. In una caletta poco profonda, a fine giornata di sole, si guadagnano
+            spesso uno o due gradi rispetto al numero indicato; dopo qualche giorno di maestrale, succede il contrario.
+          </p>
+          <p>
+            La media stagionale è la media degli ultimi dieci anni (2016-2025) alla stessa data. Dice se l'acqua è in anticipo o in
+            ritardo, cosa che un numero da solo non dice: 19° a Palermo a metà giugno sono pochi; in Bretagna sono una buona notizia.
+          </p>
+        </>
+      )}
+    </div>
+  </section>
+</Base>

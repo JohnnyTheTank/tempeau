@@ -1,0 +1,102 @@
+---
+import Base from '../layouts/Base.astro';
+import HubHero from '../components/HubHero.astro';
+import AdSlot from '../components/AdSlot.astro';
+import SpotTable from '../components/SpotTable.astro';
+import PhotoCards from '../components/PhotoCards.astro';
+import HeatCalendar from '../components/HeatCalendar.astro';
+import MonthGrid from '../components/MonthGrid.astro';
+import {
+  departments, byWaterTemp, mapPoints, countryUrl, regionUrl, deptUrl, spotUrl, homeUrl, sectionUrl, average, averageNormal, groupHistory,
+  groupMonth, groupPhoto, photoOf, waterNow, countryMonthUrl, countries, MONTH_PAGES_MIN_SPOTS, type Region,
+} from '../lib/data';
+import { breadcrumbLd } from '../lib/seo';
+import { T, proseOf, type Lang } from '../i18n';
+
+interface Props { region: Region; alts: Partial<Record<Lang, string>> }
+const { region, alts } = Astro.props;
+const lang = region.lang;
+const t = T(lang);
+const where = t.inRegion(region.name, region.countryKey);
+const ranked = byWaterTemp(region.spots).filter((s) => s.water != null);
+const avg = average(region.spots);
+const group = groupHistory(region.spots);
+const crumbs = [
+  { name: t.ui.home, url: homeUrl(lang) },
+  { name: t.ui.countries, url: sectionUrl(lang, 'countries') },
+  { name: region.country, url: countryUrl(region) },
+  { name: region.name, url: regionUrl(region) },
+];
+const months = Array.from({ length: 12 }, (_, i) => groupMonth(region.spots, i));
+const countryHasMonths = (countries(lang).find((c) => c.key === region.countryKey)?.spots.length ?? 0) >= MONTH_PAGES_MIN_SPOTS;
+const depts = region.countryKey === 'france' ? departments(lang).filter((d) => d.regionSlug === region.slug) : [];
+const title = t.region.title(where, region.country);
+const description = t.region.description(where, region.country, avg != null ? t.num(avg) : null, region.spots.length);
+// Most populated towns that have their own photo, without showing the same photo twice.
+const usedPhotos = new Set<string>();
+const towns = region.spots.filter((s) => { const p = photoOf(s); if (!p || usedPhotos.has(p.page)) return false; usedPhotos.add(p.page); return true; }).slice(0, 12);
+const intro = proseOf(lang).hubIntro(region.spots, where, region.key, group.normals, group.period);
+const photo = groupPhoto(region.spots);
+---
+<Base lang={lang} alts={alts} image={photo} title={title} description={description} jsonLd={[breadcrumbLd(crumbs, Astro.site!)]}>
+  <HubHero
+    slot="hero"
+    lang={lang}
+    image={photo}
+    title={t.waterIn(where)}
+    crumbs={crumbs}
+    figure={avg}
+    figureLabel={t.country.avgOver(region.spots.length)}
+    normal={averageNormal(region.spots)}
+    lead={ranked.length > 1 ? t.fromTo(ranked.at(-1)!.water!, ranked.at(-1)!.name, ranked[0].water!, ranked[0].name) : undefined}
+    points={mapPoints(region.spots)}
+    top={ranked.slice(0, 5).map((s) => ({ name: s.name, url: spotUrl(s), water: s.water }))}
+  />
+
+  <AdSlot id="region-top" size="leader" lang={lang} />
+
+  {towns.length >= 3 && (
+    <PhotoCards
+      lang={lang}
+      title={t.region.towns}
+      items={towns.map((s) => ({ name: s.name, url: spotUrl(s), avg: waterNow(s), photo: photoOf(s) }))}
+    />
+  )}
+
+  {depts.length > 1 && (
+    <section class="section">
+      <h2>{t.region.byDept}</h2>
+      <ul class="chips">{depts.map((d) => <li><a href={deptUrl(d)}>{t.region.deptChip(d.name, d.spots.length)}</a></li>)}</ul>
+    </section>
+  )}
+
+  <section class="section">
+    <div class="section-head">
+      <h2>{t.region.byTown(where)}</h2>
+    </div>
+    <SpotTable lang={lang} spots={region.spots} showRegion={false} />
+  </section>
+
+  {intro.length > 0 && (
+    <section class="section cols">
+      <div><h2>{t.country.now(where)}</h2></div>
+      <div class="prose">{intro.map((p) => <p>{p}</p>)}</div>
+    </section>
+  )}
+
+  <section class="section">
+    <div class="section-head">
+      <h2>{t.country.byMonth(where)}</h2>
+    </div>
+    <MonthGrid lang={lang} values={months.map((x) => x?.avg ?? null)} ranges={region.spots.length > 1 ? months.map((x) => (x ? { min: x.min, max: x.max } : null)) : undefined} url={(i) => (countryHasMonths ? countryMonthUrl(region, i) : null)} />
+  </section>
+
+  {group.history.length > 0 && (
+    <section class="section">
+      <div class="section-head">
+        <h2>{t.ui.lastYears}</h2>
+      </div>
+      <HeatCalendar lang={lang} history={group.history} normals={group.normals} period={group.period} />
+    </section>
+  )}
+</Base>

@@ -1,0 +1,116 @@
+---
+// Section index pages: all seas, all countries, month by month.
+import Base from '../layouts/Base.astro';
+import HubHero from '../components/HubHero.astro';
+import AdSlot from '../components/AdSlot.astro';
+import PhotoCards from '../components/PhotoCards.astro';
+import GroupTable from '../components/GroupTable.astro';
+import MonthGrid from '../components/MonthGrid.astro';
+import MonthMatrix from '../components/MonthMatrix.astro';
+import {
+  spotsOf, seas, countries, departments, seaUrl, seaMonthUrl, countryUrl, countryMonthUrl, deptUrl, monthUrl, homeUrl, sectionUrl,
+  average, averageNormal, rangeNow, groupMonth, groupPhoto, MONTH_PAGES_MIN_SPOTS, CLIMATE_PERIOD, CURRENT_MONTH,
+} from '../lib/data';
+import { PARENT_SEA } from '../lib/geo';
+import { breadcrumbLd } from '../lib/seo';
+import { monthHero } from '../lib/month';
+import { T, type Lang } from '../i18n';
+
+interface Props { lang: Lang; kind: 'seas' | 'countries' | 'months'; alts: Partial<Record<Lang, string>> }
+const { lang, kind, alts } = Astro.props;
+const t = T(lang);
+const spots = spotsOf(lang);
+const home = { name: t.ui.home, url: homeUrl(lang) };
+const yearOf = (list: typeof spots) => Array.from({ length: 12 }, (_, i) => groupMonth(list, i)?.avg ?? null);
+const roundRange = (r: { min: number; max: number } | null) => (r ? t.range(`${Math.round(r.min)}°`, `${Math.round(r.max)}°`) : undefined);
+const france = countries(lang).find((c) => c.key === 'france')!;
+
+const seaList = seas(lang).map((x) => ({ ...x, avg: average(x.spots), range: rangeNow(x.spots) })).sort((a, b) => (b.avg ?? 0) - (a.avg ?? 0));
+const countryList = countries(lang).map((c) => ({ ...c, avg: average(c.spots), range: rangeNow(c.spots) })).sort((a, b) => (b.avg ?? 0) - (a.avg ?? 0));
+const crumbs = [home, { name: kind === 'seas' ? t.ui.seas : kind === 'countries' ? t.ui.countries : t.ui.months, url: sectionUrl(lang, kind) }];
+const countryMonths = (c: (typeof countryList)[number]) => (c.spots.length >= MONTH_PAGES_MIN_SPOTS ? (i: number) => countryMonthUrl(c, i) : null);
+---
+{kind === 'seas' && (() => {
+  const photo = groupPhoto(seas(lang).find((x) => x.sea === 'mediterranee')!.spots);
+  return (
+    <Base lang={lang} alts={alts} image={photo} title={t.seas.title} description={t.seas.description(seaList.length, CLIMATE_PERIOD)} jsonLd={[breadcrumbLd(crumbs, Astro.site!)]}>
+      <HubHero
+        slot="hero" lang={lang} image={photo} title={t.seas.h1} crumbs={crumbs}
+        figure={average(spots)} figureLabel={t.seas.avgIn(seaList.length)} normal={averageNormal(spots)}
+        src={`/${lang}/points.json`} bounds={[[-10, 36], [30, 60]]}
+        topTitle={t.seas.top}
+        top={seaList.filter((x) => !PARENT_SEA[x.sea]).slice(0, 5).map((x) => ({ name: x.name, url: seaUrl(x.sea, lang), water: x.avg, sub: t.places(x.spots.length) }))}
+      />
+      <AdSlot id="seas-top" size="leader" lang={lang} />
+      <PhotoCards lang={lang} title={t.seas.all} items={seaList.map((x) => ({ name: x.name, sub: roundRange(x.range), url: seaUrl(x.sea, lang), avg: x.avg, photo: groupPhoto(x.spots) }))} />
+      <section class="section">
+        <div class="section-head">
+          <h2>{t.seas.ranking}</h2>
+          <p>{t.seas.subSeas}</p>
+        </div>
+        <GroupTable lang={lang} nameLabel={t.ui.table.sea} avgLabel={t.ui.table.today} rows={seaList.map((x) => ({ name: x.name, url: seaUrl(x.sea, lang), sub: t.places(x.spots.length), avg: x.avg, min: x.range?.min, max: x.range?.max }))} />
+      </section>
+      <AdSlot id="seas-mid" size="leader" lang={lang} />
+      <section class="section">
+        <div class="section-head"><h2>{t.seas.byMonth}</h2></div>
+        <MonthMatrix lang={lang} label={t.ui.table.seas} rows={seaList.map((x) => ({ name: x.name, url: seaUrl(x.sea, lang), values: yearOf(x.spots), monthUrl: (i: number) => seaMonthUrl(x.sea, i, lang) }))} />
+      </section>
+    </Base>
+  );
+})()}
+
+{kind === 'countries' && (() => {
+  const photo = groupPhoto(countries(lang).find((c) => c.key === 'grece')?.spots ?? spots);
+  return (
+    <Base lang={lang} alts={alts} image={photo} title={t.countries.title} description={t.countries.description(countryList.length, spots.length, CLIMATE_PERIOD)} jsonLd={[breadcrumbLd(crumbs, Astro.site!)]}>
+      <HubHero
+        slot="hero" lang={lang} image={photo} title={t.countries.h1} crumbs={crumbs}
+        figure={average(spots)} figureLabel={t.countries.avgIn(countryList.length)} normal={averageNormal(spots)}
+        src={`/${lang}/points.json`} bounds={[[-10, 36], [30, 60]]}
+        topTitle={t.countries.top}
+        top={countryList.slice(0, 5).map((c) => ({ name: c.name, url: countryUrl(c), water: c.avg, sub: t.places(c.spots.length) }))}
+      />
+      <AdSlot id="countries-top" size="leader" lang={lang} />
+      <PhotoCards lang={lang} title={t.countries.all} items={countryList.map((c) => ({ name: c.name, sub: roundRange(c.range), url: countryUrl(c), avg: c.avg, photo: groupPhoto(c.spots) }))} />
+      <section class="section">
+        <div class="section-head"><h2>{t.countries.ranking}</h2></div>
+        <GroupTable lang={lang} nameLabel={t.ui.table.country} avgLabel={t.ui.table.today} rows={countryList.map((c) => ({ name: c.name, url: countryUrl(c), sub: t.places(c.spots.length), avg: c.avg, min: c.range?.min, max: c.range?.max }))} />
+      </section>
+      <AdSlot id="countries-mid" size="leader" lang={lang} />
+      <section class="section">
+        <div class="section-head"><h2>{t.countries.byMonth}</h2></div>
+        <MonthMatrix lang={lang} label={t.ui.countries} rows={countryList.map((c) => ({ name: c.name, url: countryUrl(c), values: yearOf(c.spots), monthUrl: countryMonths(c) }))} />
+      </section>
+      <section class="section">
+        <div class="section-head"><h2>{t.countries.franceByDept}</h2></div>
+        <MonthMatrix lang={lang} label={t.ui.table.depts} rows={departments(lang).map((d) => ({ name: d.name, url: deptUrl(d), values: yearOf(d.spots), monthUrl: (i: number) => countryMonthUrl(france, i) }))} />
+      </section>
+    </Base>
+  );
+})()}
+
+{kind === 'months' && (() => {
+  const months = Array.from({ length: 12 }, (_, i) => groupMonth(spots, i));
+  const byCountry = countries(lang).map((c) => ({ ...c, values: yearOf(c.spots) })).sort((a, b) => (b.values[7] ?? 0) - (a.values[7] ?? 0));
+  const bySea = seas(lang).filter((x) => !PARENT_SEA[x.sea]).map((x) => ({ ...x, values: yearOf(x.spots) })).sort((a, b) => (b.values[7] ?? 0) - (a.values[7] ?? 0));
+  const hero = monthHero({ lang, spots, month: CURRENT_MONTH, title: t.month.indexH1, crumbs, diverseKey: (s) => s.countryKey, sub: (s) => s.country, bounds: [[-10, 36], [30, 60]] });
+  return (
+    <Base lang={lang} alts={alts} image={hero.image} title={t.month.indexTitle} description={t.month.indexDescription(spots.length, CLIMATE_PERIOD)} jsonLd={[breadcrumbLd(crumbs, Astro.site!)]}>
+      <HubHero slot="hero" {...hero} />
+      <AdSlot id="months-top" size="leader" lang={lang} />
+      <section class="section">
+        <div class="section-head"><h2>{t.month.pick}</h2></div>
+        <MonthGrid lang={lang} values={months.map((x) => x?.avg ?? null)} ranges={months.map((x) => (x ? { min: x.min, max: x.max } : null))} url={(i) => monthUrl(i, lang)} />
+      </section>
+      <section class="section">
+        <div class="section-head"><h2>{t.month.countriesTitle}</h2></div>
+        <MonthMatrix lang={lang} label={t.ui.countries} rows={byCountry.map((c) => ({ name: c.name, url: countryUrl(c), values: c.values, monthUrl: c.spots.length >= MONTH_PAGES_MIN_SPOTS ? (i: number) => countryMonthUrl(c, i) : null }))} />
+      </section>
+      <AdSlot id="months-mid" size="leader" lang={lang} />
+      <section class="section">
+        <div class="section-head"><h2>{t.month.seasTitle}</h2></div>
+        <MonthMatrix lang={lang} label={t.ui.table.seas} rows={bySea.map((x) => ({ name: x.name, url: seaUrl(x.sea, lang), values: x.values, monthUrl: (i: number) => seaMonthUrl(x.sea, i, lang) }))} />
+      </section>
+    </Base>
+  );
+})()}

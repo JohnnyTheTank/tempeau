@@ -1,0 +1,17 @@
+---
+// Temperature on a 6–30 °C gradient scale, with the seasonal normal as a dotted tick.
+import { tempColor } from '../lib/format';
+import { T, type Lang } from '../i18n';
+interface Props { value: number | null; normal?: number | null; dark?: boolean; lang: Lang }
+const { value, normal = null, dark = false, lang } = Astro.props;
+const t = T(lang);
+const MIN = 6, MAX = 30;
+const pos = (v: number) => `${(Math.max(MIN, Math.min(MAX, v)) - MIN) / (MAX - MIN) * 100}%`;
+const stops = Array.from({ length: 13 }, (_, i) => MIN + i * 2).map((v) => `${tempColor(v)} ${pos(v)}`).join(', ');
+---
+<div class:list={['gauge', { 'on-dark': dark }]} role="img" aria-label={value != null ? t.ui.gauge(t.num(value), MIN, MAX, normal != null ? t.num(normal, 1) : null) : t.ui.noReading}>
+  <div class="gauge-bar" style={`background: linear-gradient(90deg, ${stops})`}></div>
+  {normal != null && <span class="gauge-mark normal" style={`left:${pos(normal)}`} title={t.ui.gaugeNormal(t.num(normal, 1))}></span>}
+  {value != null && <span class="gauge-mark" style={`left:${pos(value)}`}></span>}
+  <div class="gauge-labels">{[10, 15, 20, 25].map((v) => <span style={`left:${pos(v)}`}>{v}°</span>)}</div>
+</div>

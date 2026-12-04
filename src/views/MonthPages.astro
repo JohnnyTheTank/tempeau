@@ -1,0 +1,95 @@
+---
+// The three kinds of month page: all of Europe (/fr/mois/aout/), one sea, one country. Same hero and body (MonthHub).
+import Base from '../layouts/Base.astro';
+import HubHero from '../components/HubHero.astro';
+import MonthHub from '../components/MonthHub.astro';
+import {
+  spotsOf, countries, seas, departments, regions, countryUrl, countryMonthUrl, seaUrl, seaMonthUrl, monthUrl, deptUrl, regionUrl, homeUrl,
+  sectionUrl, groupMonth, seaForms, MONTH_PAGES_MIN_SPOTS, CLIMATE_PERIOD, type Country, type SeaGroup,
+} from '../lib/data';
+import { PARENT_SEA } from '../lib/geo';
+import { breadcrumbLd } from '../lib/seo';
+import { monthHero } from '../lib/month';
+import { T, type Lang } from '../i18n';
+
+type Props = { lang: Lang; month: number; alts: Partial<Record<Lang, string>> } & (
+  | { kind: 'europe' }
+  | { kind: 'sea'; sea: SeaGroup }
+  | { kind: 'country'; country: Country }
+);
+const p = Astro.props;
+const { lang, month: i, alts } = p;
+const t = T(lang);
+const m = t.months[i];
+const M = t.cap(m);
+const home = { name: t.ui.home, url: homeUrl(lang) };
+const g3 = (g: ReturnType<typeof groupMonth>) => (g ? { avg: t.num(g.avg), min: t.num(g.min), max: t.num(g.max) } : null);
+const bigCountries = new Set(countries(lang).filter((c) => c.spots.length >= MONTH_PAGES_MIN_SPOTS).map((c) => c.key));
+const countryLink = (c: Country) => (bigCountries.has(c.key) ? countryMonthUrl(c, i) : countryUrl(c));
+
+let page: { title: string; description: string; crumbs: { name: string; url: string }[]; hero: ReturnType<typeof monthHero>; hub: Record<string, unknown> };
+if (p.kind === 'europe') {
+  const spots = spotsOf(lang);
+  const g = groupMonth(spots, i);
+  const crumbs = [home, { name: t.ui.months, url: sectionUrl(lang, 'months') }, { name: M, url: monthUrl(i, lang) }];
+  page = {
+    title: t.month.title(m),
+    description: t.month.description(m, spots.length, g ? [t.num(g.min), t.num(g.max)] : null, CLIMATE_PERIOD),
+    crumbs,
+    hero: monthHero({ lang, spots, month: i, title: t.month.h1(m), crumbs, diverseKey: (s) => s.countryKey, sub: (s) => s.country, bounds: [[-10, 36], [30, 60]] }),
+    hub: {
+      spots, where: t.month.europe, subject: t.month.subjectEurope, seed: 'europe',
+      groups: countries(lang).map((c) => ({ name: c.name, url: countryLink(c), spots: c.spots })),
+      groupLabel: t.ui.table.country, groupKind: 'country', groupTitle: t.month.byCountry(m),
+      extraGroups: { title: t.month.bySea(m), label: t.ui.table.sea, groups: seas(lang).filter((x) => !PARENT_SEA[x.sea]).map((x) => ({ name: x.name, url: seaMonthUrl(x.sea, i, lang), spots: x.spots })) },
+      monthUrl: (k: number) => monthUrl(k, lang), todayUrl: homeUrl(lang), todayLabel: t.month.todayEurope, diverseKey: (s: { countryKey: string }) => s.countryKey, adId: 'month',
+    },
+  };
+} else if (p.kind === 'sea') {
+  const sea = p.sea;
+  const f = seaForms(sea.sea, lang);
+  const g = groupMonth(sea.spots, i);
+  const groups = countries(lang).filter((c) => sea.spots.some((s) => s.countryKey === c.key))
+    .map((c) => ({ name: c.name, url: countryLink(c), spots: sea.spots.filter((s) => s.countryKey === c.key) }));
+  const ids = new Set(sea.spots.map((s) => s.id));
+  const depts = departments(lang).map((d) => ({ name: d.name, url: deptUrl(d), spots: d.spots.filter((s) => ids.has(s.id)) })).filter((d) => d.spots.length);
+  const crumbs = [home, { name: t.ui.seas, url: sectionUrl(lang, 'seas') }, { name: sea.name, url: seaUrl(sea.sea, lang) }, { name: M, url: seaMonthUrl(sea.sea, i, lang) }];
+  page = {
+    title: t.month.seaTitle(f, m),
+    description: t.month.seaDescription(f, m, g3(g), CLIMATE_PERIOD),
+    crumbs,
+    hero: monthHero({ lang, spots: sea.spots, month: i, title: t.month.seaH1(f, m), crumbs, diverseKey: (s) => s.countryKey, sub: (s) => s.country }),
+    hub: {
+      spots: sea.spots, where: f.in, subject: t.month.seaSubject(f), seed: sea.sea,
+      groups, groupLabel: t.ui.table.country, groupKind: 'country', groupTitle: t.month.seaByCountry(f, m),
+      extraGroups: { title: t.month.frenchCoast(m), intro: t.month.frenchCoastIntro, label: t.ui.table.dept, groups: depts },
+      monthUrl: (k: number) => seaMonthUrl(sea.sea, k, lang), todayUrl: seaUrl(sea.sea, lang), todayLabel: t.month.seaToday(f),
+      diverseKey: (s: { regionKey: string }) => s.regionKey, adId: 'sea-month',
+    },
+  };
+} else {
+  const country = p.country;
+  const where = t.inPlace(country.name);
+  const g = groupMonth(country.spots, i);
+  const regs = regions(lang).filter((r) => r.countryKey === country.key).map((r) => ({ name: r.name, url: regionUrl(r), spots: r.spots }));
+  const depts = country.key === 'france' ? departments(lang).map((d) => ({ name: d.name, url: deptUrl(d), spots: d.spots })) : [];
+  const crumbs = [home, { name: country.name, url: countryUrl(country) }, { name: M, url: countryMonthUrl(country, i) }];
+  page = {
+    title: t.month.countryTitle(where, m),
+    description: t.month.countryDescription(where, m, g3(g), CLIMATE_PERIOD),
+    crumbs,
+    hero: monthHero({ lang, spots: country.spots, month: i, title: t.month.countryH1(where, m), crumbs, diverseKey: (s) => s.regionKey, sub: (s) => s.region }),
+    hub: {
+      spots: country.spots, where, subject: t.month.subject(where), seed: country.key,
+      groups: regs, groupLabel: t.ui.table.region, groupKind: 'region', groupTitle: t.month.byRegion(country.name, m),
+      extraGroups: { title: t.month.byDept(M), label: t.ui.table.dept, groups: depts },
+      monthUrl: (k: number) => countryMonthUrl(country, k), todayUrl: countryUrl(country), todayLabel: t.month.todayIn(where),
+      diverseKey: (s: { regionKey: string }) => s.regionKey, adId: 'country-month',
+    },
+  };
+}
+---
+<Base lang={lang} alts={alts} image={page.hero.image} title={page.title} description={page.description} jsonLd={[breadcrumbLd(page.crumbs, Astro.site!)]}>
+  <HubHero slot="hero" {...page.hero} />
+  <MonthHub lang={lang} month={i} {...(page.hub as any)} />
+</Base>

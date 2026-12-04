@@ -1,0 +1,10 @@
+---
+import TempPill from './TempPill.astro';
+import { byWaterTemp, spotUrl, type Spot } from '../lib/data';
+interface Props { spots: Spot[]; sort?: boolean }
+const { spots, sort = false } = Astro.props;
+const list = sort ? byWaterTemp(spots) : byWaterTemp(spots).sort((a, b) => spots.indexOf(a) - spots.indexOf(b));
+---
+<ul class="spot-list">
+  {list.map((s) => <li><a href={spotUrl(s)}><span>{s.name}</span><TempPill t={s.water} decimals lang={s.lang} /></a></li>)}
+</ul>
