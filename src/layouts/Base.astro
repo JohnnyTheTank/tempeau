@@ -112,9 +112,11 @@ const altLangs = LANGS.filter((l) => alts[l]);
           s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`;
           s.crossOrigin = 'anonymous';
           document.head.append(s);
-          for (const ins of document.querySelectorAll('ins.adsbygoogle')) {
-            if (ins.offsetParent !== null) (window.adsbygoogle = window.adsbygoogle || []).push({});
-          }
+          // Each push() fills the first unprocessed <ins class="adsbygoogle"> in the page, not a chosen one: remove the
+          // placements hidden at this screen size first, otherwise the pushes go to them and the visible ones stay empty.
+          const units = [...document.querySelectorAll('.ad-box > ins.adsbygoogle')];
+          for (const ins of units) if (ins.offsetParent === null) ins.remove();
+          for (const ins of units) if (ins.isConnected) (window.adsbygoogle = window.adsbygoogle || []).push({});
         });
       </script>
     )}
