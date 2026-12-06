@@ -14,7 +14,8 @@ export const PUBLISHER = {
 // `slots` are the ad unit ids created in the AdSense dashboard, one per format.
 export const ADS = {
   client: 'ca-pub-7211643487161483',
-  slots: { rect: '', leader: '', rail: '' },
+  // Responsive display units (seatemp-rect / -leader / -rail): they fill the fixed-size box AdSlot reserves.
+  slots: { rect: '4376926259', leader: '7166741125', rail: '5317251645' },
 };
 
 // Affiliate links (one block per spot page at most). Empty = block not shown.

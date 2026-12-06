@@ -148,6 +148,7 @@ export const fr = {
       site: 'Le site',
       legal: 'Mentions légales',
       privacy: 'Confidentialité',
+      cookies: 'Gérer les cookies',
       credits: 'Crédits photos',
       data: 'Température de l\'eau et vagues : E.U. Copernicus Marine Service Information ; mesure satellite : NOAA Coral Reef Watch (CoralTemp) ; normales : NOAA OISST v2.1. Lieux :',
       maps: 'Cartes :',

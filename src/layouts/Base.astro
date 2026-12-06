@@ -84,6 +84,7 @@ const altLangs = LANGS.filter((l) => alts[l]);
               <li><a href={sectionUrl(lang, 'guides')}>{t.ui.guidesLink}</a></li>
               <li><a href={sectionUrl(lang, 'legal')}>{t.ui.footer.legal}</a></li>
               <li><a href={sectionUrl(lang, 'privacy')}>{t.ui.footer.privacy}</a></li>
+              {ADS.client && <li><button type="button" class="link-button consent-link">{t.ui.footer.cookies}</button></li>}
               <li><a href={sectionUrl(lang, 'credits')}>{t.ui.footer.credits}</a></li>
             </ul>
           </div>
@@ -98,6 +99,13 @@ const altLangs = LANGS.filter((l) => alts[l]);
     {ADS.client && (
       <script is:inline define:vars={{ client: ADS.client }}>
         // Load the ad network after the page, and only fill placements that are visible at this screen size.
+        // "Cookie settings" links reopen Google's consent message (Privacy & messaging), so a visitor can withdraw consent.
+        document.addEventListener('click', (e) => {
+          if (!e.target.closest?.('.consent-link')) return;
+          window.googlefc = window.googlefc || {};
+          googlefc.callbackQueue = googlefc.callbackQueue || [];
+          googlefc.callbackQueue.push(() => googlefc.showRevocationMessage());
+        });
         addEventListener('load', () => {
           const s = document.createElement('script');
           s.async = true;

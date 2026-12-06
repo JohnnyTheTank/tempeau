@@ -13,6 +13,6 @@ const label = T(lang).ui.ad;
 <aside class:list={['ad', `ad-${size}`, on !== 'all' && `only-${on}`]} aria-label={label}>
   <span class="ad-label">{label}</span>
   <div class="ad-box" data-ad-id={id}>
-    {unit && <ins class="adsbygoogle" style="display:block;width:100%;height:100%" data-ad-client={ADS.client} data-ad-slot={unit} data-full-width-responsive="false"></ins>}
+    {unit && <ins class="adsbygoogle" style="display:inline-block" data-ad-client={ADS.client} data-ad-slot={unit} data-full-width-responsive="false"></ins>}
   </div>
 </aside>

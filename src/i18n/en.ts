@@ -101,6 +101,7 @@ export const en: Dict = {
       site: 'About',
       legal: 'Legal notice',
       privacy: 'Privacy',
+      cookies: 'Cookie settings',
       credits: 'Photo credits',
       data: 'Water temperature and waves: E.U. Copernicus Marine Service Information; satellite readings: NOAA Coral Reef Watch (CoralTemp); normals: NOAA OISST v2.1. Places:',
       maps: 'Maps:',

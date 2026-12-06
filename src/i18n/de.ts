@@ -117,6 +117,7 @@ export const de: Dict = {
       site: 'Über die Seite',
       legal: 'Impressum',
       privacy: 'Datenschutz',
+      cookies: 'Cookie-Einstellungen',
       credits: 'Bildnachweis',
       data: 'Wassertemperatur und Wellen: E.U. Copernicus Marine Service Information; Satellitenmessung: NOAA Coral Reef Watch (CoralTemp); Normalwerte: NOAA OISST v2.1. Orte:',
       maps: 'Karten:',

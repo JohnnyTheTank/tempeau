@@ -106,6 +106,9 @@ const description = prose.spotDescription(spot);
     </div>
   </header>
 
+  <!-- First ad right after the answer (number + verdict), before the map; the map heading keeps it apart from the map. -->
+  <AdSlot id="spot-top" size="leader" lang={lang} />
+
   <section class="section spot-map">
     <div>
       <div class="section-head">
@@ -123,8 +126,7 @@ const description = prose.spotDescription(spot);
 
   <div class="with-rail">
     <div class="main-col">
-      <AdSlot id="spot-top" size="rect" on="mobile" lang={lang} />
-
+      <AdSlot id="spot-map" size="rect" on="mobile" lang={lang} />
       {days.length > 0 && (
         <section class="section first">
           <div class="section-head">
@@ -184,6 +186,8 @@ const description = prose.spotDescription(spot);
         </section>
       )}
 
+      <AdSlot id="spot-faq" size="rect" on="mobile" lang={lang} />
+
       <section class="section cols">
         <div>
           <h2>{t.ui.faq}</h2>
@@ -201,7 +205,7 @@ const description = prose.spotDescription(spot);
         </div>
       </section>
 
-      <AdSlot id="spot-bottom" size="leader" lang={lang} />
+      <AdSlot id="spot-bottom" size="rect" lang={lang} />
     </div>
     <div class="rail only-desktop">
       <AdSlot id="spot-rail" size="rail" on="desktop" lang={lang} />

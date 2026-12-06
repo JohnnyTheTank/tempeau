@@ -131,6 +131,7 @@ export const it: Dict = {
       site: 'Il sito',
       legal: 'Note legali',
       privacy: 'Privacy',
+      cookies: 'Gestisci i cookie',
       credits: 'Crediti fotografici',
       data: "Temperatura dell'acqua e onde: E.U. Copernicus Marine Service Information; misura satellitare: NOAA Coral Reef Watch (CoralTemp); medie: NOAA OISST v2.1. Località:",
       maps: 'Mappe:',
