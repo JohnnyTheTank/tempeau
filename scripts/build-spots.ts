@@ -273,6 +273,7 @@ async function main() {
 
   const spots = [];
   const used = new Set<string>();
+  const twins = new Set<string>();
   let noCell = 0, noSea = 0;
   for (const p of kept) {
     const cell = nearestCell(p.lat, p.lon);
@@ -286,6 +287,11 @@ async function main() {
     const name = RENAME[fr(p.gid) ?? p.name] ?? fr(p.gid) ?? p.name;
     const country = COUNTRIES[p.cc];
     const countrySlug = slugify(country), regionSlug = slugify(region);
+    // Same name, region and ocean cell as a bigger place already kept (kept is sorted by population): both pages would
+    // show the same figures and text (Borgarnes, Golfo Aranci, Brevik), so keep one.
+    const twin = `${countrySlug}/${regionSlug}/${slugify(name)}/${cellKey(cell.i, cell.j)}`;
+    if (twins.has(twin)) continue;
+    twins.add(twin);
     let slug = slugify(name) || p.gid;
     while (used.has(`${countrySlug}/${regionSlug}/${slug}`)) slug = `${slug}-${p.gid}`;
     used.add(`${countrySlug}/${regionSlug}/${slug}`);
