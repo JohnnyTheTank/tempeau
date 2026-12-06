@@ -128,7 +128,8 @@ const strings = { ...t.ui.search, none: t.ui.search.none('%s'), far: t.ui.search
 <script>
   import { tempColor } from '../lib/format';
 
-  type P = { n: string; r: string; c: string; a: number; o: number; u: string; w: number | null; p: number; x?: string };
+  // Towns (points.json) and the other pages (places.json: countries, seas, regions, months, guides; `d` says which).
+  type P = { n: string; r?: string; c?: string; d?: string; a?: number; o?: number; u: string; w?: number | null; p: number; x?: string };
   const search = document.getElementById('search') as HTMLDialogElement;
   const menu = document.getElementById('menu') as HTMLDialogElement;
   const input = search.querySelector('input')!;
@@ -139,6 +140,8 @@ const strings = { ...t.ui.search, none: t.ui.search.none('%s'), far: t.ui.search
   const S = JSON.parse(search.dataset.strings!) as Record<string, string>;
   let points: Promise<P[]> | null = null;
   const load = () => (points ??= fetch(`/${lang}/points.json`).then((r) => r.json()));
+  let pages: Promise<P[]> | null = null;
+  const loadPages = () => (pages ??= fetch(`/${lang}/places.json`).then((r) => r.json()).catch(() => []));
   const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[-']/g, ' ');
   let index: { p: P; k: string[] }[] | null = null;
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -146,8 +149,8 @@ const strings = { ...t.ui.search, none: t.ui.search.none('%s'), far: t.ui.search
 
   function render(items: { p: P; extra?: string }[]) {
     list.innerHTML = items.map(({ p, extra }, i) => `<li role="option"${i === 0 ? ' aria-selected="true"' : ''}><a href="${p.u}">`
-      + `<span><strong>${esc(p.n)}</strong><small>${esc(extra ?? `${p.r}, ${p.c}`)}</small></span>`
-      + `<span class="t" style="--c:${tempColor(p.w)}">${temp(p.w)}</span></a></li>`).join('');
+      + `<span><strong>${esc(p.n)}</strong><small>${esc(extra ?? p.d ?? `${p.r}, ${p.c}`)}</small></span>`
+      + (p.w === undefined ? '' : `<span class="t" style="--c:${tempColor(p.w)}">${temp(p.w)}</span>`) + '</a></li>').join('');
   }
 
   async function popular() {
@@ -161,9 +164,10 @@ const strings = { ...t.ui.search, none: t.ui.search.none('%s'), far: t.ui.search
     const nq = norm(q.trim());
     status.textContent = '';
     if (nq.length < 2) { if (!nq) popular(); else list.innerHTML = ''; return; }
-    const pts = await load();
+    const [pts, pgs] = await Promise.all([load(), loadPages()]);
     // The name in this language first, then its names in the other languages (Napoli, Neapel, Naples).
-    index ??= pts.map((p) => ({ p, k: [p.n, ...(p.x ? p.x.split('|') : [])].map(norm) }));
+    // Pages come before towns on an equal match: "Irlande" is the country before any town starting with it.
+    index ??= [...pgs, ...pts].map((p) => ({ p, k: [p.n, ...(p.x ? p.x.split('|') : [])].map(norm) }));
     const score = (k: string) => (k.startsWith(nq) ? 3 : k.includes(` ${nq}`) ? 2 : k.includes(nq) ? 1 : 0);
     const hits = index
       .map(({ p, k }) => ({ p, s: Math.max(...k.map(score)) }))
@@ -196,6 +200,7 @@ const strings = { ...t.ui.search, none: t.ui.search.none('%s'), far: t.ui.search
     if (menu.open) menu.close();
     search.showModal();
     load();
+    loadPages();
     if (near) nearMe(); else { input.focus(); if (!input.value) popular(); }
   }
 

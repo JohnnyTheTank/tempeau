@@ -5,6 +5,7 @@ import {
 } from '../../lib/data';
 import { PARENT_SEA, TIDAL_SEAS } from '../../lib/geo';
 import { en as t } from '../en';
+import { desc as D155 } from '../fit';
 import { pick, monthsAbove, addDays, lastObserved, gearBand, feelBand, readableHere, type Prose, type MonthGroup, type GroupKind } from './common';
 
 const MONTHS = t.months;
@@ -232,12 +233,15 @@ export const prose: Prose = {
   },
 
   spotDescription(s) {
+    // Meta description: the figure and the keyword first, no date (the page shows the current value as "now").
     const obs = latestSst(s), an = anomaly(s), at = atPlace(s.name);
-    const head = obs
-      ? `Sea temperature ${at}${s.region !== s.name ? ` (${s.region})` : ''}: ${deg(obs.value)} ${obs.model ? 'today' : `on ${t.monthDay(obs.date)}`}${an != null && Math.abs(an) >= 0.5 ? `, ${abs(an)} ${an > 0 ? 'above' : 'below'} normal` : ', normal for the season'}.`
-      : `Sea temperature ${at} (${s.region}).`;
-    return `${head} 7-day forecast, readings for the last 60 days and month-by-month averages since 2016.`;
+    const region = s.region !== s.name ? ` (${s.region})` : '';
+    if (!obs) return D155(`Sea temperature ${at}${region}: 7-day forecast and month-by-month normals.`);
+    const vs = an != null && Math.abs(an) >= 0.5 ? `${abs(an)} ${an > 0 ? 'above' : 'below'} normal` : 'normal for the season';
+    const head = (r: string) => `Sea temperature ${at}${r} today: ${deg(obs.value)}, ${vs}.`;
+    return D155(`${head(region)} 7-day forecast, last 60 days and month-by-month normals.`, `${head('')} 7-day forecast, last 60 days and month-by-month normals.`, `${head('')} 7-day forecast and month-by-month normals.`, head(''));
   },
+
 
   hubIntro(spots, where, seed, months, period) {
     const out: string[] = [];

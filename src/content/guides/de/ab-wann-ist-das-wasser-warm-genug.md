@@ -1,6 +1,6 @@
 ---
 title: "Ab welcher Wassertemperatur ist Baden angenehm?"
-description: "17°, 20°, 24°: Wie sich jede Wassertemperatur beim Baden wirklich anfühlt, warum das Wasser manchmal kälter ist als gedacht und worauf man mit Kindern achten sollte."
+description: "17°, 20°, 24°: Wie sich jede Wassertemperatur beim Baden anfühlt, warum das Wasser oft kälter wirkt als gedacht und worauf man mit Kindern achtet."
 updated: 2026-10-12
 key: ideal
 ---

@@ -5,6 +5,7 @@ import {
 } from '../../lib/data';
 import { PARENT_SEA, TIDAL_SEAS } from '../../lib/geo';
 import { de as t } from '../de';
+import { desc as D155 } from '../fit';
 import { pick, monthsAbove, addDays, lastObserved, gearBand, feelBand, readableHere, type Prose, type MonthGroup, type GroupKind } from './common';
 
 const MONTHS = t.months;
@@ -231,12 +232,15 @@ export const prose: Prose = {
   },
 
   spotDescription(s) {
+    // Meta description: the figure and the keyword first, no date (the page shows the current value as "now").
     const obs = latestSst(s), an = anomaly(s), at = atPlace(s.name);
-    const head = obs
-      ? `Wassertemperatur ${at}${s.region !== s.name ? ` (${s.region})` : ''}: ${deg(obs.value)} ${obs.model ? 'heute' : `am ${t.monthDay(obs.date)}`}${an != null && Math.abs(an) >= 0.5 ? `, ${abs(an)} ${an > 0 ? 'über' : 'unter'} dem Normalwert` : ', normal für die Jahreszeit'}.`
-      : `Wassertemperatur ${at} (${s.region}).`;
-    return `${head} 7-Tage-Vorhersage, Messwerte der letzten 60 Tage und Monatsmittel seit 2016.`;
+    const region = s.region !== s.name ? ` (${s.region})` : '';
+    if (!obs) return D155(`Wassertemperatur ${at}${region}: 7-Tage-Vorhersage und Normalwerte Monat für Monat.`);
+    const vs = an != null && Math.abs(an) >= 0.5 ? `${abs(an)} ${an > 0 ? 'über' : 'unter'} dem Normalwert` : 'normal für die Jahreszeit';
+    const head = (r: string) => `Wassertemperatur ${at}${r} heute: ${deg(obs.value)}, ${vs}.`;
+    return D155(`${head(region)} 7-Tage-Vorhersage, letzte 60 Tage und Normalwerte Monat für Monat.`, `${head('')} 7-Tage-Vorhersage, letzte 60 Tage und Normalwerte Monat für Monat.`, `${head('')} 7-Tage-Vorhersage und Normalwerte Monat für Monat.`, head(''));
   },
+
 
   hubIntro(spots, where, seed, months, period) {
     const out: string[] = [];

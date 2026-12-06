@@ -5,6 +5,7 @@ import {
 } from '../../lib/data';
 import { PARENT_SEA, TIDAL_SEAS } from '../../lib/geo';
 import { it as t } from '../it';
+import { desc as D155 } from '../fit';
 import { pick, monthsAbove, addDays, lastObserved, gearBand, feelBand, readableHere, type Prose, type MonthGroup, type GroupKind } from './common';
 
 const MONTHS = t.months;
@@ -232,12 +233,15 @@ export const prose: Prose = {
   },
 
   spotDescription(s) {
+    // Meta description: the figure and the keyword first, no date (the page shows the current value as "now").
     const obs = latestSst(s), an = anomaly(s), at = atPlace(s.name);
-    const head = obs
-      ? `Temperatura del mare ${at}${s.region !== s.name ? ` (${s.region})` : ''}: ${deg(obs.value)} ${obs.model ? 'oggi' : `il ${t.monthDay(obs.date)}`}${an != null && Math.abs(an) >= 0.5 ? `, ${abs(an)} ${an > 0 ? 'sopra' : 'sotto'} la media` : ', nella media stagionale'}.`
-      : `Temperatura del mare ${at} (${s.region}).`;
-    return `${head} Previsioni a 7 giorni, misure degli ultimi 60 giorni e medie mese per mese dal 2016.`;
+    const region = s.region !== s.name ? ` (${s.region})` : '';
+    if (!obs) return D155(`Temperatura del mare ${at}${region}: Previsioni a 7 giorni e medie mese per mese.`);
+    const vs = an != null && Math.abs(an) >= 0.5 ? `${abs(an)} ${an > 0 ? 'sopra' : 'sotto'} la media` : 'nella media stagionale';
+    const head = (r: string) => `Temperatura del mare ${at}${r} oggi: ${deg(obs.value)}, ${vs}.`;
+    return D155(`${head(region)} Previsioni a 7 giorni, ultimi 60 giorni e medie mese per mese.`, `${head('')} Previsioni a 7 giorni, ultimi 60 giorni e medie mese per mese.`, `${head('')} Previsioni a 7 giorni e medie mese per mese.`, head(''));
   },
+
 
   hubIntro(spots, where, seed, months, period) {
     const out: string[] = [];

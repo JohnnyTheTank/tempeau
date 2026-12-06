@@ -1,4 +1,5 @@
 ---
+import { title as fitTitle } from '../i18n/fit';
 import Base from '../layouts/Base.astro';
 import Breadcrumbs from '../components/Breadcrumbs.astro';
 import AdSlot from '../components/AdSlot.astro';
@@ -21,7 +22,7 @@ const article = guide && {
 };
 ---
 {guide && Content ? (
-  <Base lang={lang} alts={alts} title={`${guide.data.title} | SeaTemp`} description={guide.data.description} jsonLd={[breadcrumbLd(crumbs, Astro.site!), article!]}>
+  <Base lang={lang} alts={alts} title={fitTitle(`${guide.data.title} | SeaTemp`, guide.data.title)} description={guide.data.description} jsonLd={[breadcrumbLd(crumbs, Astro.site!), article!]}>
     <Breadcrumbs items={crumbs} lang={lang} />
     <article class="prose">
       <h1>{guide.data.title}</h1>

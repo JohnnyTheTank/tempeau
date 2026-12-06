@@ -1,6 +1,6 @@
 ---
 title: "À partir de quelle température l'eau est-elle bonne ?"
-description: "17°, 20°, 24° : ce que chaque température de l'eau donne vraiment quand on se baigne, pourquoi l'eau paraît parfois plus froide que prévu, et les précautions avec les enfants."
+description: "17°, 20°, 24° : ce que chaque température de l'eau donne vraiment dans l'eau, pourquoi elle paraît parfois plus froide, et les précautions avec les enfants."
 updated: 2026-10-12
 key: ideal
 ---
