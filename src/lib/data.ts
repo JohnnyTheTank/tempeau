@@ -408,7 +408,9 @@ export function photoNear(s: Spot): { photo: Photo; from?: string; km?: number }
 const W = (words: string) => new RegExp(`(?:^|[\\s_(,'-])(${words})(?=$|[\\s_).,'-])`, 'i');
 const BEACH_PHOTO = W('plages?|beach(es)?|playas?|platja|spiaggia|praia|plaža|strand|calas?|calanques?|criques?|cove|seafront|bord de mer');
 const SEA_PHOTO = W('baie|bay|bah[ií]a|golfe|golfo|harbou?r|marina|puerto|port|falaises?|cliffs?|phare|faro|mer|sea|coast|rade|côte|costa');
-const NOT_VIEW = /\d{6}|railway|rail\b|hotel|h[ôo]tel|station|train|tram|bus\b|registration|check-in|lobby|interior|int[ée]rieur|museum|mus[ée]e|church|[ée]glise|cath[ée]dral|plaza|street|rue\b|gare\b|ch[aâ]let|villa\b|painting|peinture|gem[aä]lde|courbet|monet|boudin|turner|coccinell|insect|night|nacht|nuit|road\b|supermarket|gardens?\b|airport|a[ée]roport|entrance|admiralty|chart\b|ca\. 1[89]\d\d/i;
+const NOT_VIEW_RE = /\d{6}|north strand|fairview strand|strand (road|rd|street)|marshal+ing|car ?park|ballroom|railway|rail\b|hotel|h[ôo]tel|station|train|tram|bus\b|registration|check-in|lobby|interior|int[ée]rieur|museum|mus[ée]e|church|[ée]glise|cath[ée]dral|plaza|street|rue\b|gare\b|ch[aâ]let|villa\b|painting|peinture|gem[aä]lde|courbet|monet|boudin|turner|coccinell|insect|night|nacht|nuit|road\b|supermarket|gardens?\b|airport|a[ée]roport|entrance|admiralty|chart\b|ca\. 1[89]\d\d/i;
+// geograph.org.uk and Panoramio titles end with a long photo id, not the kind of number NOT_VIEW_RE is after.
+const NOT_VIEW = { test: (t: string) => NOT_VIEW_RE.test(t.replace(/(geograph\.org\.uk|panoramio)( \(\d+\))?( - \d+)?/gi, '')) };
 export function groupPhoto(list: Spot[]): Photo | null {
   const byPop = [...list].sort((a, b) => b.pop - a.pop);
   for (const test of [BEACH_PHOTO, SEA_PHOTO]) {
