@@ -1,5 +1,7 @@
 # SeaTemp
 
+[![On GitHub's Eye View](https://img.shields.io/badge/on-GitHub's_Eye_View-39d0ff)](https://johnnythetank.github.io/githubs-eye-view/#layers=europe-sea-temperature)
+
 Site statique (Astro) de température de l'eau de mer en Europe : ~3 500 villes et plages côtières.
 
 ## Données
